@@ -2,6 +2,9 @@
 import { clamp, lerp, dot, cross, add, sub, mul, norm, mix, len, flat } from './vec.js';
 const STEP = 1; // metres between samples
 
+// direction of the road at sample k; a sheer drop leaves the road level at both ends
+function along(S, k, closed) { const M = S.length, o = S[k]; let a = closed ? S[(k - 1 + M) % M] : S[Math.max(0, k - 1)], b = closed ? S[(k + 1) % M] : S[Math.min(M - 1, k + 1)]; if (a.drop && !o.drop) a = o; if (b.drop && !o.drop) b = o; return norm(sub(b.p, a.p)); }
+
 function makeRibbon(def, id) {
   const pts = def.pts, n = pts.length, closed = !!def.closed, segs = closed ? n : n - 1;
   const P = pts.map(q => q.p), at = (a, i) => closed ? a[(i + n) % n] : a[clamp(i, 0, n - 1)];
@@ -20,10 +23,10 @@ function makeRibbon(def, id) {
   for (let k = 0, j = 0; k < M; k++) {
     const s = Math.min(k * ds, L); while (j < raw.length - 2 && acc[j + 1] < s) j++;
     const f = (s - acc[j]) / (acc[j + 1] - acc[j] || 1), a = raw[j], b = raw[j + 1], i = a[1], t = b[1] === i ? lerp(a[2], b[2], f) : lerp(a[2], 1, f), q = at(pts, i);
-    S.push({ p: mix(a[0], b[0], f), hw: val(i, t, 'w', def.w ?? 9), bank: val(i, t, 'bank', 0), hint: val(i, t, 'up', [0, 1, 0]), i, t, gap: !!q.gap, hop: !!q.hop, wl: q.wl ?? q.wall ?? def.wall ?? true, wr: q.wr ?? q.wall ?? def.wall ?? true, tag: q.tag ?? def.tag ?? '' });
+    S.push({ p: mix(a[0], b[0], f), hw: val(i, t, 'w', def.w ?? 9), bank: val(i, t, 'bank', 0), hint: val(i, t, 'up', [0, 1, 0]), i, t, gap: !!q.gap, drop: !!q.drop, hop: !!q.hop, wl: q.wl ?? q.wall ?? def.wall ?? true, wr: q.wr ?? q.wall ?? def.wall ?? true, tag: q.tag ?? def.tag ?? '' });
   }
   if (def.lift) for (const o of S) o.p[1] += Math.sin(Math.abs(o.bank) * Math.PI / 180) * o.hw; // tilted bends sit on the ground instead of cutting into it
-  S.forEach((o, k) => { const a = closed ? S[(k - 1 + M) % M] : S[Math.max(0, k - 1)], b = closed ? S[(k + 1) % M] : S[Math.min(M - 1, k + 1)]; o.T = norm(sub(b.p, a.p)); });
+  S.forEach((o, k) => { o.T = along(S, k, closed); });
   S.forEach(o => { let R = norm(cross(o.T, o.hint)), U = cross(R, o.T); const c = Math.cos(o.bank * Math.PI / 180), s = Math.sin(o.bank * Math.PI / 180); o.R = add(mul(R, c), U, -s); o.U = add(mul(U, c), R, s); }); // positive bank lowers the right side
   S.forEach((o, k) => { const a = S[closed ? (k - 3 + M) % M : Math.max(0, k - 3)], b = S[closed ? (k + 3) % M : Math.min(M - 1, k + 3)]; o.k = dot(sub(b.T, a.T), o.R) / (6 * ds); });
   // racing line: lean to the inside of the bend, smoothed along the road
@@ -38,7 +41,7 @@ export function buildTrack(def, { changing = false } = {}) { // changing: includ
   for (const r of T.ribbons.slice(1)) { r.from = nearest(main, r.S[0].p) * main.ds; r.to = nearest(main, r.S[r.M - 1].p) * main.ds; if (r.to < r.from) r.to += T.L; }
   // where a side road leaves or joins, lay it flush on the main road so the two surfaces never poke through each other
   for (const r of T.ribbons.slice(1)) { r.S.forEach((o, i) => { if (Math.min(i, r.M - 1 - i) * r.ds > 60) return; const m = main.S[nearest(main, o.p)], q = sub(o.p, m.p), d = dot(q, m.R), h = dot(q, m.U), w = clamp((m.hw + 9 - Math.abs(d)) / 7, 0, 1); if (!w || Math.abs(h) > 4) return; const e = w * w * (3 - 2 * w); o.p = add(o.p, m.U, -h * e); o.U = norm(mix(o.U, m.U, e)); });
-    r.S.forEach((o, k) => { o.T = norm(sub(r.S[Math.min(r.M - 1, k + 1)].p, r.S[Math.max(0, k - 1)].p)); o.R = norm(cross(o.T, o.U)); o.U = cross(o.R, o.T); }); }
+    r.S.forEach((o, k) => { o.T = along(r.S, k, false); o.R = norm(cross(o.T, o.U)); o.U = cross(o.R, o.T); }); }
   // changes made during the race: { id: { at, free, team } }. The choosing team gets a new road first and new obstacles last. T.open shows every road, for building the scenery.
   T.changes = {}; T.open = false; T.team = -1; T.now = 0; T.view = (team, now) => { T.team = team; T.now = now; };
   T.shut = (rib) => { const n = T.ribbons[rib].def.need; if (!n || T.open) return false; const c = T.changes[n]; return !c || T.now < (T.team === c.team || T.team < 0 ? c.at : c.free); };
@@ -51,14 +54,14 @@ export function buildTrack(def, { changing = false } = {}) { // changing: includ
   T.project = (rib, i0, p) => {
     const r = T.ribbons[rib], S = r.S, M = r.M; let i = i0, f = 0;
     for (let n = 0; n < 90; n++) { const a = S[i]; f = dot(sub(p, a.p), a.T) / r.ds; if (f >= 1) { const j = i + Math.max(1, Math.min(8, Math.floor(f))); if (r.closed) i = j % M; else if (i >= M - 2) { f = Math.min(f, 1); break; } else i = Math.min(M - 2, j); } else if (f < 0) { const j = i - Math.max(1, Math.min(8, Math.ceil(-f))); if (r.closed) i = (j + M) % M; else if (i <= 0) { break; } else i = Math.max(0, j); if (f > -1e-6) { break; } } else break; }
-    const over = !r.closed && (f > .999 && i >= M - 2 ? 1 : f < -.01 && i <= 0 ? -1 : 0); f = clamp(f, 0, 1); const a = S[i], b = S[(i + 1) % M], c = mix(a.p, b.p, f), U = norm(mix(a.U, b.U, f)), Tn = norm(mix(a.T, b.T, f)), R = cross(Tn, U), q = sub(p, c);
-    return { rib, i, f, s: (i + f) * r.ds, d: dot(q, R), h: dot(q, U), c, U, T: Tn, R, hw: lerp(a.hw, b.hw, f), gap: a.gap, hop: a.hop, wl: a.wl, wr: a.wr, k: a.k, tag: a.tag, over };
+    const over = !r.closed && (f > .999 && i >= M - 2 ? 1 : f < -.01 && i <= 0 ? -1 : 0); f = clamp(f, 0, 1); const a = S[i], n = S[(i + 1) % M], b = n.drop && !a.drop ? { ...a, p: add(a.p, a.T, r.ds) } : n /* level up to the very edge of a drop */, c = mix(a.p, b.p, f), U = norm(mix(a.U, b.U, f)), Tn = norm(mix(a.T, b.T, f)), R = cross(Tn, U), q = sub(p, c);
+    return { rib, i, f, s: (i + f) * r.ds, d: dot(q, R), h: dot(q, U), c, U, T: Tn, R, hw: lerp(a.hw, b.hw, f), gap: a.gap, drop: a.drop, edge: n.drop && !a.drop && f >= 1, hop: a.hop, wl: a.wl, wr: a.wr, k: a.k, tag: a.tag, over };
   };
   // best ribbon under or near p. skip: ribbon to ignore
   T.find = (p, { skip = -1, up = 1.2, down = 1e9, margin = 0 } = {}) => {
     let best = null; const cx = Math.floor(p[0] / C), cz = Math.floor(p[2] / C), seen = new Map();
     for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) for (const [ri, i] of grid.get(x + ',' + z) ?? []) { if (ri === skip || T.shut(ri)) continue; const o = T.ribbons[ri].S[i], d = len(sub(o.p, p)); const key = ri + ':' + Math.floor(i / 40), c = seen.get(key); if (!c || d < c[2]) seen.set(key, [ri, i, d]); }
-    for (const [ri, i] of seen.values()) { const q = T.project(ri, i, p); if (q.gap || q.over || Math.abs(q.d) > q.hw + margin || q.h < -up || q.h > down) continue; if (!best || Math.abs(q.h) < Math.abs(best.h)) best = q; }
+    for (const [ri, i] of seen.values()) { const q = T.project(ri, i, p); if (q.gap || q.edge || q.over || Math.abs(q.d) > q.hw + margin || q.h < -up || q.h > down) continue; if (!best || Math.abs(q.h) < Math.abs(best.h)) best = q; }
     return best;
   };
   T.mainS = (rib, s) => { const r = T.ribbons[rib]; return rib === 0 ? s : (r.from + (r.to - r.from) * clamp(s / r.L, 0, 1)) % T.L; };

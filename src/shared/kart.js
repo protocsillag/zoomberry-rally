@@ -77,10 +77,11 @@ export function stepKart(k, inp, dt, T, now, go = true) {
       else { k.p = add(k.p, q.U, -q.h); const sp = dot(k.v, k.f), vv = flat(k.v, q.U), l = len(vv); if (l > .01) k.v = mul(vv, len(k.v) / l * (sp < 0 ? 1 : 1)); k.u = norm(mix(k.u, q.U, 1 - Math.exp(-16 * dt))); k.f = norm(flat(k.f, k.u)); }
     }
   } else {
-    const cur = !q.gap && !q.over && Math.abs(q.d) <= q.hw + .6 && q.h > -2.6 ? q : null;
+    if (q.drop) k.guided = true; if (k.guided && !q.over) guide(k, q, lim(q));
+    const cur = !q.gap && !q.edge && !q.over && Math.abs(q.d) <= q.hw + .6 && q.h > -2.6 ? q : null;
     if (cur && (q.d > 0 ? q.wr : q.wl) && q.h < 4) bounce(k, q, lim(q));
     const o = T.find(k.p, { up: 2.6, down: .06, margin: .5 }) ?? (cur && cur.h <= .06 ? cur : null);
-    if (o && o.h <= .06 && dot(k.v, o.U) < 1.5) {
+    if (o && o.h <= .06 && dot(k.v, o.U) < 1.5 && !(k.guided && k.airT < .2)) {
       const skip = Math.abs(wrap(T.mainS(o.rib, o.s) - k.ms, T.L)) > 190; if (skip) { rescue(k, T); return; }
       const imp = -dot(k.v, o.U); k.rib = o.rib; q = o; k.p = add(k.p, o.U, -o.h); const sp = len(k.v); let fl = flat(k.v, o.U); fl = mul(norm(fl), Math.min(sp, Math.max(len(fl), sp * .9))); k.v = fl; k.air = false; k.u = [...o.U]; k.f = norm(flat(k.f, k.u)); const along = norm(fl); if (dot(along, k.f) > .3 && !k.drift) k.f = norm(mix(k.f, along, .5)); k.ev.push(['land', imp]);
       if (k.trick) { giveBoost(k, .9, .9); k.trick = 0; } k.canTrick = false;
@@ -93,7 +94,9 @@ export function stepKart(k, inp, dt, T, now, go = true) {
   for (const h of T.hazards) { if (T.calm(h) || h.rib !== k.rib || Math.abs(wrap(k.s - h.s, T.ribbons[h.rib].L)) > 8 || k.safe > 0 || k.st || k.comet > 0) continue; const z = hazardAt(T, h, now); const e = h.len ? clamp(k.d - z.d, -h.len, h.len) : 0, hp = e ? add(z.p, z.R, e) : z.p; if (z.on && len(sub(hp, k.p)) < z.r + 1 && Math.abs(dot(sub(k.p, z.p), z.U)) < 2.6) k.ev.push(['hazard', h.type === 'vent' ? ST.WOBBLE : ST.SPIN]); }
 }
 export const wrap = (d, L) => d - L * Math.round(d / L);
-function takeOff(k, q) { k.air = true; k.airT = 0; k.canTrick = true; k.trick = 0; if (k.drift) { k.drift = 0; k.charge = 0; k.tier = 0; } k.ev.push(['jump']); }
+function takeOff(k, q) { k.air = true; k.guided = q.drop || q.edge; k.airT = 0; k.canTrick = true; k.trick = 0; if (k.drift) { k.drift = 0; k.charge = 0; k.tier = 0; } k.ev.push(['jump']); }
+// off the end of a sheer drop: slide along the edge instead of flying past the landing
+function guide(k, q, lim) { const ex = Math.abs(q.d) - lim; if (ex <= 0) return; const s = Math.sign(q.d), vd = dot(k.v, q.R) * s; k.p = add(k.p, q.R, -s * ex); q.d = s * lim; if (vd > 0) k.v = add(k.v, q.R, -s * vd); }
 function bounce(k, q, lim) {
   const ex = Math.abs(q.d) - lim; if (ex <= 0) return; const s = Math.sign(q.d); k.p = add(k.p, q.R, -s * ex); q.d = s * lim; const vd = dot(k.v, q.R) * s;
   if (vd > 0) { const hard = clamp(vd / 14, 0, 1); k.v = mul(add(k.v, q.R, -s * vd * 1.3), 1 - hard * .32); const away = dot(k.f, q.R) * s; if (away > 0) k.f = norm(add(add(k.f, q.R, -s * away * .35), q.T, .06 * Math.sign(dot(k.f, q.T)))); if (vd > 3.5) k.ev.push(['bump', hard]); if (hard > .6 && k.drift) { k.drift = 0; k.charge = 0; k.tier = 0; } }

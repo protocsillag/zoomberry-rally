@@ -4,7 +4,7 @@ export const roadTime = { value: 0 };
 const NOISE = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float ln(float d,float w){float a=fwidth(d)+1e-4;return 1.-smoothstep(w-a,w+a,abs(d));}
 vec2 vor(vec2 p){vec2 n=floor(p),f=fract(p);float a=8.,b=8.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),o=vec2(h21(n+g),h21(n+g+17.3));float d=length(g+o*.8+.1-f);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(a,b-a);}`;
-const SURF = {
+export const SURF = {
   // pale ice tiles between brass inlays, with light running underneath
   space: `vec2 q=vRoad.xy; float e=vRoad.z-abs(q.x); vec2 t=vec2(q.x/2.25,q.y/2.25); t.x+=.5*mod(floor(t.y),2.); vec2 f=abs(fract(t)-.5); float m1=max(f.x,f.y),aa=fwidth(t.x)*.8+fwidth(t.y)*.8; float seam=smoothstep(.485-aa,.495,m1); float bev=smoothstep(.40,.485,m1); vec2 g=floor(t); float id=h21(g);
     vec3 ice=mix(vec3(.10,.24,.50),vec3(.22,.50,.72),id*.55+.45*vn(q*.22+id*3.)); ice=mix(ice,vec3(.42,.76,.88),step(.86,id)*.55); ice+=bev*vec3(.06,.10,.13); float frost=vn(q*2.3)*vn(q*.7); ice=mix(ice,vec3(.62,.82,.95),smoothstep(.34,.62,frost)*.35); float run=pow(.5+.5*sin(q.y*.085-uT*2.4+id*1.2),12.);
@@ -14,6 +14,8 @@ const SURF = {
   // fresh crust: thin dark plates floating on bright lava
   crust: `vec2 q=vRoad.xy; float e=vRoad.z-abs(q.x); vec2 v=vor(q*.36); float n=vn(q*.7); col=mix(vec3(.20,.10,.13),vec3(.40,.23,.24),n); float cr=1.-smoothstep(.03,.12+fwidth(q.x)*.3,v.y); col=mix(col,vec3(.2,.03,.02),cr); em=vec3(1.,.30,.04)*cr*(1.0+.4*sin(uT*2.+q.y*.2)); ro=.7; float ed=smoothstep(.55,.45,e); em+=vec3(1.,.50,.08)*ed*.7; float ar=ln(fract(q.y/8.)*3.-1.2+abs(q.x)*.7,.13)*step(abs(q.x),1.8); col=mix(col,vec3(1.,.85,.4),ar*.9);`,
   city: `vec2 q=vRoad.xy; float e=vRoad.z-abs(q.x); float n=vn(q*.45)*.55+vn(q*3.1)*.3+vn(q*9.)*.15; col=mix(vec3(.205,.20,.245),vec3(.30,.29,.34),n); ro=.82; float dash=ln(q.x,.11)*step(.45,fract(q.y/6.)); float lane=ln(abs(q.x)-vRoad.z*.5,.07)*step(.6,fract(q.y/4.)); float side=ln(e-1.15,.10); col=mix(col,vec3(1.,.80,.28),dash); col=mix(col,vec3(.92,.90,.86),max(lane*.75,side)); float cb=smoothstep(.62,.58,e); col=mix(col,mix(vec3(.95,.35,.28),vec3(.98,.94,.86),step(.5,fract(q.y/3.))),cb); ro=mix(ro,.5,cb);`,
+  // the market's gallery: pale tiles with a patterned border and arrows
+  gallery: `vec2 q=vRoad.xy; float e=vRoad.z-abs(q.x); vec2 t=q/vec2(.9); vec2 f=abs(fract(t)-.5); float fa=1.-smoothstep(.15,.6,fwidth(t.y)); float g=smoothstep(.45,.49,max(f.x,f.y))*fa; col=mix(mix(vec3(.62,.52,.37),vec3(.50,.38,.25),mod(floor(t.x)+floor(t.y),2.)*fa+.5*(1.-fa)),vec3(.5,.42,.34),g*.6); ro=.55; float bd=step(e,.95); float dm=step(abs(fract(q.y/1.2)-.5)*1.2+abs(e-.5),.42); col=mix(col,mix(vec3(.05,.34,.18),vec3(.93,.62,.08),dm*fa+.35*(1.-fa)),bd); float ar=ln(fract(q.y/9.)*3.-1.2+abs(q.x)*.7,.13)*step(abs(q.x),1.8); col=mix(col,vec3(.80,.16,.10),ar*.9);`,
   roof: `vec2 q=vRoad.xy; float e=vRoad.z-abs(q.x); vec2 t=vec2(q.x/1.1,q.y/2.2); t.y+=.5*mod(floor(t.x),2.); vec2 f=fract(t); float g=step(.04,f.x)*step(.03,f.y); col=mix(vec3(.55,.24,.2),mix(vec3(.80,.40,.32),vec3(.90,.52,.40),h21(floor(t))),g); ro=.8; float side=ln(e-.8,.14); col=mix(col,vec3(1.,.9,.7),side); float ar=ln(fract(q.y/9.)*3.-1.2+abs(q.x)*.7,.12)*step(abs(q.x),1.8); col=mix(col,vec3(1.,.95,.82),ar*.9);`,
 };
 export function roadMaterial(kind, under = false) {

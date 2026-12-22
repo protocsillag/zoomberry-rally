@@ -305,6 +305,7 @@ def disc_hub(r, col, cap, spokes=5):
 
 # ------------------------------------------------------------------ assets and export
 LIB = []
+COMPACT = False  # True stores positions as 16-bit steps and colours as bytes, about a third smaller, for sets with many big models
 class Asset:
     """Named tree of nodes. node(name, geo, loc, parent, rot) places geo with its own pivot; geo is given relative to that pivot. geo None makes an anchor."""
     def __init__(s, name): s.name = name; s.nodes = []
@@ -335,10 +336,11 @@ class Asset:
             m = C @ (Matrix.Translation(n['loc']) @ Euler([math.radians(a) for a in n['rot']]).to_matrix().to_4x4() @ Matrix.Scale(n['scale'], 4)) @ C.inverted(); t, q, sc = m.decompose(); d = dict(name=n['name'], translation=list(t), rotation=[q.x, q.y, q.z, q.w])
             if n['scale'] != 1: d['scale'] = [n['scale']] * 3
             js['nodes'].append(d)
-            if n['parent']: js['nodes'][names.index(n['parent'])].setdefault('children', []).append(len(js['nodes']) - 1)
+            if n['parent']: next(x for x in js['nodes'] if x['name'] == n['parent']).setdefault('children', []).append(len(js['nodes']) - 1)
             else: js['scenes'][0]['nodes'].append(len(js['nodes']) - 1)
             g = n['geo']
             if not g or not g.tris(): continue
+            if COMPACT: lo_, hi_ = yup(g.P.reshape(-1, 3)).min(0), yup(g.P.reshape(-1, 3)).max(0); mid = (lo_ + hi_) / 2; ext = float(max((hi_ - lo_).max() / 2, 1e-6))
             prims = []; wg = world[id(n)]; isg = np.array([m.glass for m in g.M])
             for gl in (False, True):
                 k = isg == gl
@@ -359,11 +361,17 @@ class Asset:
                             cache[kk] = 1 - ao * hit / tot
                         vis[a] = cache[kk]
                 c16 = np.round(np.clip(np.concatenate([col[ui], vis[:, None]], 1), 0, 1) * 65535).astype('<u2'); n8 = np.zeros((len(ui), 4), 'i1'); n8[:, :3] = np.round(yup(N[ui]) * 127); uv0 = np.round(pr[ui][:, :2] * 65535).astype('<u2'); uv1 = np.round(np.stack([pr[ui][:, 2], np.zeros(len(ui))], 1) * 65535).astype('<u2')
-                at = dict(POSITION=acc(yup(P[ui]).astype('<f4'), 5126, "VEC3", mm=True)); n_js = acc(n8, 5120, "VEC3", True); js['bufferViews'][-1]['byteStride'] = 4; at['NORMAL'] = n_js
-                at['COLOR_0'] = acc(c16, 5123, "VEC4", True); at['TEXCOORD_0'] = acc(uv0, 5123, "VEC2", True); at['TEXCOORD_1'] = acc(uv1, 5123, "VEC2", True)
+                if COMPACT:
+                    q16 = np.zeros((len(ui), 4), '<i2'); q16[:, :3] = np.round((yup(P[ui]) - mid) / ext * 32767); at = dict(POSITION=acc(q16, 5122, "VEC3", True, mm=True)); js['bufferViews'][-1]['byteStride'] = 8; ac = js['accessors'][-1]; ac['min'] = ac['min'][:3]; ac['max'] = ac['max'][:3]
+                else: at = dict(POSITION=acc(yup(P[ui]).astype('<f4'), 5126, "VEC3", mm=True))
+                n_js = acc(n8, 5120, "VEC3", True); js['bufferViews'][-1]['byteStride'] = 4; at['NORMAL'] = n_js
+                at['COLOR_0'] = acc(np.round(c16 / 257).astype('u1'), 5121, "VEC4", True) if COMPACT else acc(c16, 5123, "VEC4", True); at['TEXCOORD_0'] = acc(uv0, 5123, "VEC2", True)
+                if not COMPACT or uv1.any(): at['TEXCOORD_1'] = acc(uv1, 5123, "VEC2", True)
                 ix = inv.astype('<u2' if len(ui) < 65535 else '<u4'); prims.append(dict(attributes=at, indices=acc(ix, 5123 if ix.dtype == np.dtype('<u2') else 5125, "SCALAR", target=34963), material=int(gl)))
                 bl.append((n, P[ui], inv.reshape(-1, 3), N[ui], np.concatenate([col[ui] * vis[:, None], np.ones((len(ui), 1))], 1), pr[ui], gl))
-            js['meshes'].append(dict(name=n['name'], primitives=prims)); d['mesh'] = len(js['meshes']) - 1
+            js['meshes'].append(dict(name=n['name'], primitives=prims))
+            if COMPACT: js['nodes'].append(dict(name=n['name'] + '_mesh', translation=mid.tolist(), scale=[ext] * 3, mesh=len(js['meshes']) - 1)); d.setdefault('children', []).append(len(js['nodes']) - 1)
+            else: d['mesh'] = len(js['meshes']) - 1
         js['buffers'][0]['byteLength'] = len(blob); js['extensionsUsed'] = js['extensionsRequired'] = ["KHR_mesh_quantization"]; J = json.dumps(js, separators=(',', ':')).encode(); J += b' ' * (-len(J) % 4)
         while len(blob) % 4: blob.append(0)
         with open(os.path.join(OUT, s.name + ".glb"), 'wb') as fh: fh.write(struct.pack('<4sII', b'glTF', 2, 28 + len(J) + len(blob)) + struct.pack('<I4s', len(J), b'JSON') + J + struct.pack('<I4s', len(blob), b'BIN\0') + blob)

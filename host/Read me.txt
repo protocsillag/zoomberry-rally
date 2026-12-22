@@ -29,5 +29,5 @@ Pick "Competitive" next to "Game". Four people race 2 v 2, five or six race 3 v 
 seven or eight race 4 v 4. Computer racers fill empty seats.
 Pass power-ups to teammates: they arrive stronger. Teamwork fills a meter. When it is
 full your whole team gets a boost, or on the volcano a teammate picks a track change.
-"Campaign, all tracks" adds up the points over three races. The best teams go on the
+"Campaign, all tracks" adds up the points over all four races. The best teams go on the
 high score board, which this laptop keeps in the folder .zoomberry-rally in your home folder.

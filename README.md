@@ -2,9 +2,9 @@
 
 A colourful party kart racer that runs in the browser. Race alone against computer drivers, or host a game on a laptop and let up to eight people join from phones and laptops on the same wifi.
 
-- 3 tracks: a galaxy ride under the northern lights, a sleepy volcano and a toy city with ramps, a tunnel and a rooftop shortcut
+- 4 tracks: a galaxy ride under the northern lights, a sleepy volcano, a toy city with ramps, a tunnel and a rooftop shortcut, and a toy-sized Ferencváros in Budapest with a market hall, a glass whale and café streets
 - 9 drivers, 8 karts, 10 hats and 8 power-ups
-- Single races or a three-race cup, with easy, medium and hard rivals
+- Single races or a cup over all four tracks, with easy, medium and hard rivals
 - Competitive mode for teams of 2, 3 or 4, as a single race or a campaign over all tracks with a high score board
 
 ## Play
@@ -33,7 +33,7 @@ The host runs on [Node.js](https://nodejs.org) 18 or newer. The Mac starter offe
 - Every place earns points, and the team with the most points wins.
 - A power-up you pass to a teammate arrives stronger. It can't be passed on again.
 - Passing, hitting rivals and driving close behind a teammate fill the teamwork meter. A full meter gives the whole team a boost and a shield. On the volcano, the teammate who is furthest back picks one of two changes to the track instead: a new road that opens for their team first, or extra trouble on the main road.
-- A campaign adds up the points over all three tracks. The best teams go on the high score board, which the host keeps in `.zoomberry-rally/scores.json` in the home folder.
+- A campaign adds up the points over all four tracks. The best teams go on the high score board, which the host keeps in `.zoomberry-rally/scores.json` in the home folder.
 
 The numbers behind all of this are at the top of `src/shared/teams.js`.
 

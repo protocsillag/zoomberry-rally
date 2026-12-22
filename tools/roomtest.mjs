@@ -1,0 +1,5 @@
+// A full race with only computer drivers, to check power-ups, ranking and results.
+import { Room } from '../src/shared/room.js'; import { TRACKS } from '../src/shared/tracks.js';
+for (const track of process.argv[2] ? [process.argv[2]] : Object.keys(TRACKS)) { const ev = {}; let res, bytes = 0, n = 0; const room = new Room((id, m) => { if (m.t === 's') { bytes += JSON.stringify(m).length; n++; } if (m.t === 'ev') { const k = m.e + (m.item ?? '') + (m.e === 'hit' ? m.st : ''); ev[k] = (ev[k] ?? 0) + 1; } if (m.t === 'results') res = m; }, { solo: true, seed: 5 });
+  const p = room.join({ name: 'A' }, null, { watch: true }); room.fast = true; room.onMessage(p.id, { t: 'settings', settings: { track, level: 'hard' } }); room.onMessage(p.id, { t: 'start' }); room.onMessage(p.id, { t: 'loaded' }); let t = 0; while (!res && t < 400) { room.tick(1 / 60); t += 1 / 60; }
+  console.log(track, t.toFixed(0) + 's', JSON.stringify(ev), 'snapshot bytes', (bytes / n) | 0); console.log(res?.order.map(o => room.karts[o.slot].kart + ' ' + o.time?.toFixed(1)).join(', ')); }

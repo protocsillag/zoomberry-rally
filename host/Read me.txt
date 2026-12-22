@@ -1,0 +1,23 @@
+ZOOMBERRY RALLY
+
+To host a game
+1. Connect the laptop and all phones to the same wifi.
+2. Double-click "Start Zoomberry.command" (Mac) or "Start Zoomberry (Windows).bat".
+   If the Mac says it can't be opened: System Settings > Privacy & Security > Open Anyway.
+   If the Mac asks whether "node" may accept incoming connections, choose Allow.
+3. The game opens in your browser and shows a QR code and an address.
+   Friends scan the code or type the address. Up to 6 people can race.
+   Empty places are filled with computer racers.
+4. Close the black window when you are done.
+
+Friends can't connect?
+- Guest wifi often blocks devices from seeing each other. Use the home wifi, or a phone's hotspot.
+- Turn off a VPN on the laptop.
+
+Controls
+Laptop: arrows or WASD to drive, Space to hop and drift, E to use a power-up,
+        hold Q or C while using a snowball to throw it backwards, Esc to pause.
+Phone:  hold it sideways. Slide your left thumb to steer and hold Gas with your right.
+        Roll your right thumb onto Drift and the gas stays on.
+        Settings has "Automatic gas" for younger racers.
+Hold the drift for longer to get a bigger boost when you let go.

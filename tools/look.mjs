@@ -1,0 +1,6 @@
+// node tools/look.mjs <track> <seconds,...> [outprefix] [extra query] : autopilot pictures at race times
+import { start, shot, run } from './drive.mjs'; const [, , track = 'orrery', times = '-5,-1,4,12', out = 'shots/l', query = ''] = process.argv;
+const d = await start({ port: 8100 + Math.random() * 800 | 0, query: '&auto&host' + query, w: 1120, h: 630 }); const p = await d.page(); await p.evaluate(() => { zb.app.hold = true; });
+await p.evaluate((tr) => { zb.app.profile.name = 'Robin'; zb.app.solo(); zb.app.send({ t: 'settings', settings: { track: tr } }); zb.app.send({ t: 'start' }); }, track); const t0 = Date.now(); await p.waitForFunction('zb.race && zb.race.ready', null, { timeout: 90000 }); console.log('loaded in', Date.now() - t0, 'ms'); await run(p, .1);
+for (const t of times.split(',').map(Number)) { await p.evaluate((t) => { let n = 0; while (zb.race.t() < t && n++ < 20000) zb.step(1 / 30); }, t); const a = Date.now(); await shot(p, `${out}_${t}.jpg`); const i = await p.evaluate(() => ({ calls: zb.renderer.info.render.calls, tris: zb.renderer.info.render.triangles, p: zb.race.k.p.map(x => +x.toFixed(1)), s: +(zb.race.k.s / zb.race.T.L).toFixed(3), rank: zb.race.ranks[zb.race.mine.slot], v: +zb.race.k.speed.toFixed(1) })); console.log(t, JSON.stringify(i), Date.now() - a, 'ms'); }
+await d.close();

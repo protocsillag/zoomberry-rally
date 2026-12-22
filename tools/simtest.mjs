@@ -1,0 +1,9 @@
+// Drives every track with computer drivers and reports lap times, falls and bumps.  node tools/simtest.mjs [track] [level]
+import { TRACKS } from '../src/shared/tracks.js'; import { buildTrack } from '../src/shared/track.js'; import * as K from '../src/shared/kart.js'; import { makeAI, drive, LEVELS } from '../src/shared/ai.js'; import { rng } from '../src/shared/vec.js';
+for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(TRACKS)) for (const lv of process.argv[3] ? [process.argv[3]] : ['easy', 'medium', 'hard']) {
+  const T = buildTrack(TRACKS[id]); const out = []; const where = {};
+  Object.keys(K.KARTS).forEach((name, n) => { const k = K.makeKart(n, name), ai = makeAI(rng(n + 1), lv); K.placeKart(k, T, T.grid(n)); k.mul = LEVELS[lv].mul; let t = 0, falls = 0, bumps = 0, haz = 0, minis = 0, last = 0; const laps = []; let top = 0;
+    while (laps.length < 3 && t < 400) { K.stepKart(k, drive(k, ai, T, t), 1 / 60, T, t); t += 1 / 60; top = Math.max(top, k.speed); for (const e of k.ev) { if (e[0] === 'fall') { falls++; const w = Math.round(k.lastS / T.L * 100); where['f' + w] = (where['f' + w] ?? 0) + 1; } if (e[0] === 'bump') { bumps++; const w = Math.round(k.s / T.L * 100); where['b' + w] = (where['b' + w] ?? 0) + 1; } if (e[0] === 'mini') minis++; if (e[0] === 'hazard') { haz++; K.hitKart(k, e[1]); } } k.ev.length = 0; if (k.prog > T.L * (laps.length + 1)) { laps.push((t - last).toFixed(1)); last = t; } }
+    out.push(`${name}:${laps.join('/')} falls ${falls} bumps ${bumps} haz ${haz} minis ${minis} top ${top.toFixed(0)}`); });
+  console.log(`== ${id} ${lv} length ${T.L.toFixed(0)} m, alt ${T.ribbons.slice(1).map(r => r.L.toFixed(0) + 'm ' + (r.from / T.L).toFixed(2) + '>' + (r.to / T.L).toFixed(2))}\n` + out.join('\n')); console.log(JSON.stringify(where));
+}

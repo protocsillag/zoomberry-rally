@@ -1,0 +1,6 @@
+*.command text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.bin binary
+*.blend binary
+*.glb binary

@@ -1,0 +1,24 @@
+{
+  "name": "zoomberry-rally",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node tools/build.mjs && node server/server.mjs --open",
+    "pack": "node tools/pack.mjs",
+    "test": "node tools/simtest.mjs orrery medium && node tools/simtest.mjs grumble medium && node tools/simtest.mjs tumble medium && node tools/roomtest.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  }
+}

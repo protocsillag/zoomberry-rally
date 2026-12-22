@@ -29,6 +29,19 @@ const grumble = {
   pads: [{ f: .035 }, { f: .432, d: 0, w: 17, len: 6, power: 1.2, time: 1.4 }, { f: .565, d: 4 }, { f: .80, d: -3 }, { rib: 1, f: .55, d: 0, w: 4 }],
   berries: [{ f: .115 }, { f: .315 }, { f: .505, d: [-6, -2, 2, 6] }, { f: .735 }, { f: .905 }, { rib: 1, f: .4, d: [-2, 2] }],
   hazards: [{ type: 'vent', f: .165, d: -4, r: 2.1, period: 5 }, { type: 'vent', f: .205, d: 4, r: 2.1, period: 5, phase: 2.2 }, { type: 'vent', f: .60, d: 3.5, r: 2.1, period: 4.5 }, { type: 'vent', f: .63, d: -3.5, r: 2.1, period: 4.5, phase: 2 }, { type: 'roll', f: .84, amp: 5.5, speed: 1.0, r: 1.8 }, { type: 'roll', f: .86, amp: 5.5, speed: 1.0, phase: 2.4, r: 1.8 }],
+  // Competitive mode only: what a team can change during the race. `need` ties a road or an obstacle to its change.
+  changes: {
+    crust: { name: 'Crust Crossing', hint: 'A shortcut rises out of the lava', road: true }, burp: { name: 'Big Burp', hint: 'Fire bursts out of the road' },
+    ash: { name: 'Ash Alley', hint: 'A shortcut around the back cave', road: true }, rocks: { name: 'Rumble Rocks', hint: 'Boulders roll across the road' },
+  },
+  extra: {
+    ribbons: [
+      { tag: 'crust', need: 'crust', w: 5, ai: .85, wall: true, pts: [{ p: [-8.6, 11.6, 40] }, { p: [-12.5, 11, 56], bank: 3 }, { p: [-21, 10.5, 66.5], bank: 8 }, { p: [-34, 10, 70], bank: 10 }, { p: [-47, 9.8, 65], bank: 10 }, { p: [-56, 9.6, 52], bank: 3 }, { p: [-65, 9.6, 38] }, { p: [-74, 10, 22], bank: -4 }, { p: [-79.4, 10.9, 4] }] },
+      { tag: 'crust', need: 'ash', w: 5, ai: .85, wall: true, pts: [{ p: [-78.8, 10.6, 14] }, { p: [-80, 11.7, 0], bank: -2 }, { p: [-85, 12.6, -13], bank: -8 }, { p: [-95, 13.2, -21.5], bank: -11 }, { p: [-107, 13.2, -21], bank: -11 }, { p: [-117, 12.9, -12], bank: -8 }, { p: [-126, 12.5, 3], bank: -2 }, { p: [-139, 12, 25], bank: 2 }, { p: [-153, 11.2, 46], bank: 4 }, { p: [-161, 9.6, 72] }] }],
+    pads: [{ rib: 2, f: .55, d: 0, w: 4 }, { rib: 3, f: .5, d: 0, w: 4 }], berries: [{ rib: 2, f: .35, d: [-2, 2] }, { rib: 3, f: .72, d: [-2, 2] }],
+    hazards: [...[[.045, -4, 0], [.07, 3.5, 1.6], [.095, -2, 3.2], [.93, 4, .8], [.955, -3.5, 2.4], [.98, 1.5, 4]].map(([f, d, phase]) => ({ need: 'burp', type: 'vent', f, d, phase, r: 2.1, period: 4.8 })),
+      ...[[.105, 0], [.13, 2.1], [.405, 4.2]].map(([f, phase]) => ({ need: 'rocks', type: 'roll', f, amp: 5.8, speed: 1.15, phase, r: 1.8 }))],
+  },
 };
 // Toy streets with square corners, a rooftop shortcut, a tunnel under the park and a big bridge back.
 const tumble = {

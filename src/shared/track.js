@@ -31,13 +31,18 @@ function makeRibbon(def, id) {
   return { id, name: def.name, S, M, ds, L, closed, def, from: 0, to: 0 };
 }
 
-export function buildTrack(def) {
-  const T = { def, id: def.id, name: def.name, laps: def.laps ?? 3 }; T.ribbons = def.ribbons.map(makeRibbon); const main = T.main = T.ribbons[0]; T.L = main.L;
+export function buildTrack(def, { changing = false } = {}) { // changing: include the roads and obstacles that teams can switch on
+  if (changing && def.extra) { const x = def.extra; def = { ...def, ribbons: [...def.ribbons, ...x.ribbons], ...Object.fromEntries(['pads', 'berries', 'hazards'].map(k => [k, [...def[k], ...x[k]]])) }; }
+  const T = { def, changing, id: def.id, name: def.name, laps: def.laps ?? 3 }; T.ribbons = def.ribbons.map(makeRibbon); const main = T.main = T.ribbons[0]; T.L = main.L;
   const nearest = (r, p) => { let b = 0, bd = 1e9; r.S.forEach((o, i) => { const d = len(sub(o.p, p)); if (d < bd) { bd = d; b = i; } }); return b; };
   for (const r of T.ribbons.slice(1)) { r.from = nearest(main, r.S[0].p) * main.ds; r.to = nearest(main, r.S[r.M - 1].p) * main.ds; if (r.to < r.from) r.to += T.L; }
   // where a side road leaves or joins, lay it flush on the main road so the two surfaces never poke through each other
   for (const r of T.ribbons.slice(1)) { r.S.forEach((o, i) => { if (Math.min(i, r.M - 1 - i) * r.ds > 60) return; const m = main.S[nearest(main, o.p)], q = sub(o.p, m.p), d = dot(q, m.R), h = dot(q, m.U), w = clamp((m.hw + 9 - Math.abs(d)) / 7, 0, 1); if (!w || Math.abs(h) > 4) return; const e = w * w * (3 - 2 * w); o.p = add(o.p, m.U, -h * e); o.U = norm(mix(o.U, m.U, e)); });
     r.S.forEach((o, k) => { o.T = norm(sub(r.S[Math.min(r.M - 1, k + 1)].p, r.S[Math.max(0, k - 1)].p)); o.R = norm(cross(o.T, o.U)); o.U = cross(o.R, o.T); }); }
+  // changes made during the race: { id: { at, free, team } }. The choosing team gets a new road first and new obstacles last. T.open shows every road, for building the scenery.
+  T.changes = {}; T.open = false; T.team = -1; T.now = 0; T.view = (team, now) => { T.team = team; T.now = now; };
+  T.shut = (rib) => { const n = T.ribbons[rib].def.need; if (!n || T.open) return false; const c = T.changes[n]; return !c || T.now < (T.team === c.team || T.team < 0 ? c.at : c.free); };
+  T.calm = (h) => { if (!h.need) return false; const c = T.changes[h.need]; return !c || T.now < (T.team === c.team ? c.free : c.at); };
   // grid of samples for finding a ribbon under any point
   const C = 24, grid = new Map(); T.ribbons.forEach((r, ri) => r.S.forEach((o, i) => { if (i % 4) return; const k = Math.floor(o.p[0] / C) + ',' + Math.floor(o.p[2] / C); (grid.get(k) ?? grid.set(k, []).get(k)).push([ri, i]); }));
   const start = def.start ?? 0; T.start = nearest(main, main.S[0].p) + start;
@@ -52,14 +57,14 @@ export function buildTrack(def) {
   // best ribbon under or near p. skip: ribbon to ignore
   T.find = (p, { skip = -1, up = 1.2, down = 1e9, margin = 0 } = {}) => {
     let best = null; const cx = Math.floor(p[0] / C), cz = Math.floor(p[2] / C), seen = new Map();
-    for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) for (const [ri, i] of grid.get(x + ',' + z) ?? []) { if (ri === skip) continue; const o = T.ribbons[ri].S[i], d = len(sub(o.p, p)); const key = ri + ':' + Math.floor(i / 40), c = seen.get(key); if (!c || d < c[2]) seen.set(key, [ri, i, d]); }
+    for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) for (const [ri, i] of grid.get(x + ',' + z) ?? []) { if (ri === skip || T.shut(ri)) continue; const o = T.ribbons[ri].S[i], d = len(sub(o.p, p)); const key = ri + ':' + Math.floor(i / 40), c = seen.get(key); if (!c || d < c[2]) seen.set(key, [ri, i, d]); }
     for (const [ri, i] of seen.values()) { const q = T.project(ri, i, p); if (q.gap || q.over || Math.abs(q.d) > q.hw + margin || q.h < -up || q.h > down) continue; if (!best || Math.abs(q.h) < Math.abs(best.h)) best = q; }
     return best;
   };
   T.mainS = (rib, s) => { const r = T.ribbons[rib]; return rib === 0 ? s : (r.from + (r.to - r.from) * clamp(s / r.L, 0, 1)) % T.L; };
   // walk `dist` metres on from (rib, s); take(ribbon index) says whether to turn off onto a side road
   T.ahead = (rib, s, dist, take) => {
-    if (rib === 0) { for (let k = 1; k < T.ribbons.length; k++) { const r = T.ribbons[k], g = ((r.from - s) % T.L + T.L) % T.L; if (g <= dist && take?.(k)) return dist - g > r.L ? { rib: 0, s: (r.to + dist - g - r.L) % T.L } : { rib: k, s: dist - g }; } return { rib: 0, s: (s + dist) % T.L }; }
+    if (rib === 0) { for (let k = 1; k < T.ribbons.length; k++) { const r = T.ribbons[k]; if (T.shut(k)) continue; const g = ((r.from - s) % T.L + T.L) % T.L; if (g <= dist && take?.(k)) return dist - g > r.L ? { rib: 0, s: (r.to + dist - g - r.L) % T.L } : { rib: k, s: dist - g }; } return { rib: 0, s: (s + dist) % T.L }; }
     const r = T.ribbons[rib]; return s + dist > r.L ? { rib: 0, s: (r.to + s + dist - r.L) % T.L } : { rib, s: s + dist };
   };
   const place = (o) => { const rib = o.rib ?? 0; const s = o.s ?? (o.f * T.ribbons[rib].L); return { ...o, rib, s }; };

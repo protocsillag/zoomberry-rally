@@ -48,12 +48,12 @@ function space(w) {
 const THEMES = { space, lava, city };
 export const THEME_MODELS = { lava: LAVA_MODELS, city: CITY_MODELS, space: ['sp_sun', 'sp_gear_big', 'sp_gear_small', 'sp_arm', 'sp_planet_a', 'sp_planet_b', 'sp_planet_c', 'sp_planet_d', 'sp_asteroid_a', 'sp_asteroid_b', 'sp_asteroid_c', 'sp_crystal_a', 'sp_crystal_b', 'sp_observatory', 'sp_telescope', 'sp_lantern', 'sp_arch'] };
 export function buildWorld(T, renderer, q) {
-  const w = new World(T, q); THEMES[T.def.theme](w);
+  const w = new World(T, q); T.open = true; THEMES[T.def.theme](w); T.open = false;
   const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); const sk = w.sky.clone(); es.add(sk); w.scene.environment = pm.fromScene(es, .02, 1, 2000).texture; pm.dispose();
   // berries and moving obstacles
   w.berries = T.berries.map((b, i) => { const g = get('it_berry'); g.position.set(...b.p); const q = T.at(b.rib, b.s); g.userData = { u: q.U, i, s: 1, drops: g.getObjectByName('spin_drops') }; g.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(...q.U)); w.add(g); return g; });
   w.haz = T.hazards.map(h => { const o = w.makeHazard ? w.makeHazard(h) : (() => { const m = get(w.hazModel[h.type]); m.scale.setScalar(w.hazScale ?? 1); return m; })(); w.add(o); return { h, o }; });
-  w.sync = (t, now, dt, berries) => { for (const g of w.berries) { const on = !(berries?.[g.userData.i] > now); g.userData.s = lerp(g.userData.s, on ? 1.5 : 0, 1 - Math.exp(-(on ? 9 : 25) * dt)); g.visible = g.userData.s > .02; g.scale.setScalar(g.userData.s); g.rotateY(dt * 1.6); const b = T.berries[g.userData.i], y = Math.sin(t * 2.4 + g.userData.i) * .14; g.position.set(b.p[0] + g.userData.u[0] * y, b.p[1] + g.userData.u[1] * y, b.p[2] + g.userData.u[2] * y); g.userData.drops?.rotateY(dt * 3); }
-    for (const { h, o } of w.haz) { const z = hazardAt(T, h, t); if (w.moveHazard) w.moveHazard(h, o, z, t, dt); else { o.position.set(...add(z.p, z.U, 1.2)); o.rotation.set(0, Math.atan2(z.T[0], z.T[2]), -z.d * .6); } } };
+  w.sync = (t, now, dt, berries) => { for (const g of w.berries) { const on = !(berries?.[g.userData.i] > now) && !T.shut(T.berries[g.userData.i].rib); g.userData.s = lerp(g.userData.s, on ? 1.5 : 0, 1 - Math.exp(-(on ? 9 : 25) * dt)); g.visible = g.userData.s > .02; g.scale.setScalar(g.userData.s); g.rotateY(dt * 1.6); const b = T.berries[g.userData.i], y = Math.sin(t * 2.4 + g.userData.i) * .14; g.position.set(b.p[0] + g.userData.u[0] * y, b.p[1] + g.userData.u[1] * y, b.p[2] + g.userData.u[2] * y); g.userData.drops?.rotateY(dt * 3); }
+    for (const { h, o } of w.haz) { if (h.need) { const c = T.changes[h.need], u = c ? Math.min(1, Math.max(0, (t - c.at + 1) * 1.2)) : 0; o.visible = u > 0; if (!u) continue; o.scale.setScalar(u); } const z = hazardAt(T, h, t); if (w.moveHazard) w.moveHazard(h, o, z, t, dt); else { o.position.set(...add(z.p, z.U, 1.2)); o.rotation.set(0, Math.atan2(z.T[0], z.T[2]), -z.d * .6); } } };
   return w;
 }

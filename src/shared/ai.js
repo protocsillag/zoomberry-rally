@@ -8,7 +8,7 @@ export function drive(k, ai, T, now, world = {}) {
   let want = q.line * .75 + (ai.lane + Math.sin(now * .35 + ai.wob) * .45) * lv.slack * 3;
   if (!k.item && world.berries) { let bd = 40; T.berries.forEach((b, i) => { if (b.rib !== a.rib || world.berries[i] > now) return; const g = wrap(b.s - k.s, T.L); if (g > 3 && g < bd - .01 + (Math.abs(b.d - k.d) < Math.abs((ai.bd ?? 99) - k.d) ? 3 : 0)) { bd = Math.min(bd, g); ai.bd = b.d; want = b.d; } }); if (bd === 40) ai.bd = undefined; }
   const dodge = (d, r, g) => { if (g > 2 && g < 34 && Math.abs(want - d) < r + 2) want = d + (want >= d && d + r + 2.4 < q.hw - 1 || d - r - 2.4 < -q.hw + 1 ? 1 : -1) * (r + 2.4); };
-  let hold = false; for (const h of T.hazards) if (h.rib === k.rib) { const g = wrap(h.s - k.s, T.ribbons[h.rib].L), z = hazardAt(T, h, now + clamp(g / v, 0, 3)); if (h.len) { if (z.on && Math.abs(z.d) < q.hw + h.len + 1 && g > 3 && g < 26) hold = true; } else if (z.on || h.type === 'vent') dodge(z.d, z.r, g); }
+  let hold = false; for (const h of T.hazards) if (h.rib === k.rib && !T.calm(h)) { const g = wrap(h.s - k.s, T.ribbons[h.rib].L), z = hazardAt(T, h, now + clamp(g / v, 0, 3)); if (h.len) { if (z.on && Math.abs(z.d) < q.hw + h.len + 1 && g > 3 && g < 26) hold = true; } else if (z.on || h.type === 'vent') dodge(z.d, z.r, g); }
   for (const e of world.traps ?? []) if (e.rib === k.rib) dodge(e.d, 1.3, wrap(e.s - k.s, T.ribbons[e.rib].L));
   if (a.rib === k.rib && Math.abs(q.k) < .01) for (const p of T.pads) if (p.rib === k.rib) { const g = wrap(p.s - k.s, T.L); if (g > 2 && g < 32) want = p.d ?? 0; }
   want = clamp(want, -q.hw + 2, q.hw - 2); if (T.at(k.rib, k.s).a.gap || q.a.gap) want = clamp(want, -3, 3); ai.d = want;

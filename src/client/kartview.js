@@ -1,27 +1,31 @@
 // A kart with its driver and hat on screen: wheels, steering, leaning, blinking, ears, tricks and hit reactions.
-import * as THREE from 'three'; import { get, has } from './assets.js'; import { clamp, damp, lerp } from '../shared/vec.js'; import { ST, TIERS } from '../shared/kart.js'; import { flameMesh, bubbleMesh, blobShadow } from './fx.js';
+import * as THREE from 'three'; import { get, has } from './assets.js'; import { Fizz } from './fizzwick.js'; import { clamp, damp, lerp } from '../shared/vec.js'; import { ST, TIERS } from '../shared/kart.js'; import { TEAMS } from '../shared/teams.js'; import { flameMesh, bubbleMesh, blobShadow } from './fx.js';
 export const SCALE = 1.12; const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]); export const TIER_COL = ['#9fe86a', '#ffb02e', '#ff4fa0'];
 export function modelNames({ driver, kart, hat }) { return ['kart_' + kart, driver, ...(hat && hat !== 'none' ? ['hat_' + hat] : [])]; }
 export function assemble({ driver, kart, hat }) { // static figure used in the garage and in races
-  const root = new THREE.Group(), k = get('kart_' + kart), d = get(driver), n = {}; k.traverse(o => n[o.name] = o); const D = {}; d.traverse(o => D[o.name] = o); d.scale.setScalar(1.15); (n.seat ?? k).add(d); root.add(k);
+  const root = new THREE.Group(), k = get('kart_' + kart), d = get(driver), n = {}; k.traverse(o => n[o.name] = o); const D = {}; d.traverse(o => D[o.name] = o); const fizz = driver === 'fizzwick' ? new Fizz(d, D) : null; d.scale.setScalar(fizz ? .8 : 1.15); if (fizz) d.position.set(0, .06, .03); (n.seat ?? k).add(d); root.add(k);
   if (hat && hat !== 'none') { const h = get('hat_' + hat); D.hat?.add(h); h.traverse(o => { if (o.name.startsWith('spin_')) n[o.name] = o; }); if (D.wob_sprout) D.wob_sprout.visible = false; }
-  const parts = { root, kart: k, driver: d, n, D, wheels: [], spins: [], flaps: [], rest: new Map() }; for (const [name, o] of Object.entries(n)) { if (name.startsWith('wheel_')) { const b = new THREE.Box3().setFromObject(o); const piv = new THREE.Group(); piv.position.copy(o.position); o.parent.add(piv); o.position.set(0, 0, 0); piv.add(o); parts.wheels.push({ o, piv, r: Math.max(.2, (b.max.y - b.min.y) / 2), front: name[6] === 'F' }); } if (name.startsWith('spin_')) parts.spins.push(o); if (name.startsWith('flap_')) parts.flaps.push(o); }
+  const parts = { fizz, root, kart: k, driver: d, n, D, wheels: [], spins: [], flaps: [], rest: new Map() }; for (const [name, o] of Object.entries(n)) { if (name.startsWith('wheel_')) { const b = new THREE.Box3().setFromObject(o); const piv = new THREE.Group(); piv.position.copy(o.position); o.parent.add(piv); o.position.set(0, 0, 0); piv.add(o); parts.wheels.push({ o, piv, r: Math.max(.2, (b.max.y - b.min.y) / 2), front: name[6] === 'F' }); } if (name.startsWith('spin_')) parts.spins.push(o); if (name.startsWith('flap_')) parts.flaps.push(o); }
   for (const o of [...Object.values(D), n.steer, ...parts.spins, ...parts.flaps].filter(Boolean)) parts.rest.set(o, { q: o.quaternion.clone(), p: o.position.clone(), s: o.scale.clone() }); return parts;
 }
 const qx = new THREE.Quaternion(), E = new THREE.Euler();
 const turn = (parts, o, x, y, z) => { if (o) o.quaternion.copy(parts.rest.get(o).q).multiply(qx.setFromEuler(E.set(x, y, z))); };
 export function idle(parts, t, dt, mood = {}) { // breathing, blinking, looking around
-  const { D, n } = parts; const seed = parts.seed ??= Math.random() * 99, b = (t + seed) % 3.7; const blink = b < .13 ? .12 : 1; if (D.eyes) D.eyes.scale.set(1, damp(D.eyes.scale.y, blink, 40, dt), 1);
+  const { D, n, fizz } = parts; const seed = parts.seed ??= Math.random() * 99, b = (t + seed) % 3.7; const blink = b < .13 ? .12 : 1; if (D.eyes && !fizz) D.eyes.scale.set(1, damp(D.eyes.scale.y, blink, 40, dt), 1);
   const s = mood.steer ?? 0, up = mood.cheer ?? 0; turn(parts, D.head, (mood.nod ?? 0) + Math.sin(t * 2.1 + seed) * .025, -s * .42 + (mood.look ?? Math.sin(t * .6 + seed) * .12), -s * .08 + (mood.tilt ?? 0));
   const wave = Math.sin(t * 11) * .25; for (const [a, sg] of [['arm_L', 1], ['arm_R', -1]]) turn(parts, D[a], -up * 2.0 + sg * s * .28, 0, -sg * up * (.5 + wave * sg)); if (n.steer) turn(parts, n.steer, 0, -s * 1.1 * (n.steer.position.y > .9 && parts.trike ? .3 : 1), 0);
   const j = parts.jig ??= { x: 0, v: 0, y: 0, w: 0 }; const ax = (mood.ax ?? 0), ay = mood.ay ?? 0; j.v += (-j.x * 130 - j.v * 9 + ax * 22) * dt; j.x += j.v * dt; j.w += (-j.y * 130 - j.w * 9 + ay * 22) * dt; j.y += j.w * dt; const jx = clamp(j.x, -.7, .7), jy = clamp(j.y, -.6, .6), sp = mood.speed ?? 0, fl = Math.sin(t * 17 + seed) * .05 * sp;
-  for (const [name, o] of Object.entries(D)) if (/^(ear_|tail|wob_)/.test(name)) turn(parts, o, jy * .6 + sp * .22 * (name[0] === 'e' ? -1 : .3) + fl, 0, jx + fl * .6 + (name === 'tail' ? Math.sin(t * 3 + seed) * .16 : 0));
+  if (fizz) fizz.update(dt, { steer: s, lean: jx, bob: jy, speed: sp }); else for (const [name, o] of Object.entries(D)) if (/^(ear_|tail|wob_)/.test(name)) turn(parts, o, jy * .6 + sp * .22 * (name[0] === 'e' ? -1 : .3) + fl, 0, jx + fl * .6 + (name === 'tail' ? Math.sin(t * 3 + seed) * .16 : 0));
   for (const o of parts.spins) o.rotateY(dt * (o.name.includes('ring2') ? -3 : 4) * (1 + 3 * sp)); for (const o of parts.flaps) turn(parts, o, 0, 0, Math.sin(t * (18 + 30 * sp)) * .16 * (o.name.endsWith('L') ? 1 : -1));
 }
+// a pennant on a springy pole, in the team's colour
+function pennant(color) { const g = new THREE.Group(), c = new THREE.Color(color), pole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .035, 1.7, 6).translate(0, .85, 0), new THREE.MeshStandardMaterial({ color: '#fff4df', roughness: .5 })), n = 6, P = [], I = []; for (let i = 0; i <= n; i++) { const u = i / n; P.push(0, 1.68 - u * .26, -u * 1.0, 0, 1.12 + u * .26, -u * 1.0); if (i < n) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals(); const f = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .35, roughness: .6, side: THREE.DoubleSide })); pole.castShadow = f.castShadow = true; g.add(pole, f); g.userData.f = f; return g; }
 export class KartView {
   constructor(who, scene, q) {
     this.who = who; this.g = new THREE.Group(); this.tilt = new THREE.Group(); this.g.add(this.tilt); const a = this.a = assemble(who); a.trike = who.kart === 'sprinkle'; a.root.scale.setScalar(SCALE); this.tilt.add(a.root); scene.add(this.g); this.scene = scene;
     this.blob = blobShadow(); scene.add(this.blob); this.flames = ['exhaust_L', 'exhaust_R'].map(n => { const f = flameMesh(); a.n[n]?.add(f); f.visible = false; f.scale.setScalar(.01); return f; }); this.bub = bubbleMesh(); this.bub.position.y = .9; this.bub.visible = false; this.tilt.add(this.bub); this.ice = has('it_ice') ? get('it_ice') : new THREE.Group(); this.ice.visible = false; this.g.add(this.ice);
+    if (who.team >= 0) { this.flag = pennant(TEAMS[who.team].color); this.flag.position.set(.62, .55, -1.0); this.tilt.add(this.flag); }
     this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.f = new THREE.Vector3(0, 0, 1); this.u = new THREE.Vector3(0, 1, 0); this.yaw = 0; this.roll = 0; this.pitch = 0; this.sq = 0; this.sqv = 0; this.spin = 0; this.cheer = 0; this.stT = 0; this.trickA = 0; this.lastV = new THREE.Vector3(); this.seen = false; this.drops = 0;
   }
   // k: kart state (p, f, u, v ...). snap: place exactly, else ease towards it (other players)
@@ -39,8 +43,10 @@ export class KartView {
     for (const w of this.a.wheels) { w.o.rotateX(k.speed * dt / (w.r * SCALE) * (w.o.position.x < 0 ? 1 : 1)); if (w.front) w.piv.rotation.y = -(k.steer * (this.a.trike ? .1 : .38) + (k.drift ? k.drift * -.3 : 0)); }
     this.cheer = damp(this.cheer, k.done || k.trick || k.st === ST.DANCE ? 1 : 0, 9, dt); idle(this.a, t, dt, { steer: k.steer + k.drift * .3, cheer: this.cheer, ax: ax + (k.st === ST.SPIN ? .6 : 0), ay: ay, speed: sp, look: 0, nod: -az * .08, tilt: k.st === ST.SPIN ? Math.sin(t * 20) * .2 : 0 });
     const boost = k.boost > 0 || k.comet > 0 || k.pull > 0; for (const fl of this.flames) { const s = damp(fl.scale.x, boost ? 1.25 : 0, boost ? 18 : 9, dt); fl.scale.set(s, s, s * (1.1 + Math.random() * .5)); fl.visible = s > .05; fl.material.uniforms.uC.value.set(k.comet > 0 ? '#38b6ff' : '#ff6a14'); }
+    if (this.a.fizz) this.zap(k, boost, t, fx);
     this.bub.visible = !!shield || k.st === ST.RESCUE; if (this.bub.visible) this.bub.scale.setScalar(1 + Math.sin(t * 5) * .025); this.ice.visible = k.st === ST.FREEZE; const blink = k.safe > 0 && !k.comet && Math.sin(t * 34) > .3; this.a.root.visible = !blink;
     this.blob.visible = !k.st || k.st !== ST.RESCUE; if (k.blob) { this.blob.position.set(...k.blob.p); this.blob.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, v3(k.blob.u), z)); this.blob.scale.setScalar(clamp(1.1 - k.blob.h * .06, .3, 1.1)); this.blob.material.opacity = clamp(1 - k.blob.h / 14, 0, 1); } else this.blob.visible = false;
+    if (this.flag) { const a = this.flag.userData.f.geometry.attributes.position; for (let i = 0; i <= 6; i++) { const x = Math.sin(t * (9 + 8 * sp) - i * 1.1 + (this.a.seed ?? 0)) * .035 * i; a.setX(i * 2, x); a.setX(i * 2 + 1, x); } a.needsUpdate = true; this.flag.rotation.set(-.12 - .25 * sp, 0, ax * .3); this.flag.visible = !blink; }
     if (fx) this.emit(k, dt, fx, x, z, sp, boost);
   }
   emit(k, dt, fx, x, z, sp, boost) {
@@ -49,7 +55,10 @@ export class KartView {
     if (boost && R() < dt * 50) fx.add({ p: at((R() - .5) * .7, -1.5, .6), v: vb(.3, (R() - .5) * 2, R()), color: k.comet > 0 ? ['#7fe0ff', '#fff', '#ffd76a'][R() * 3 | 0] : ['#ffb02e', '#ff5a1f', '#fff0c0'][R() * 3 | 0], s: .55, s1: .1, life: .4, glow: 1, shape: k.comet > 0 ? 'star' : 'soft' });
     if (!k.air && sp > .3 && R() < dt * 5) fx.add({ p: at((R() < .5 ? -1 : 1) * .8, -.9), v: vb(.2, 0, .8), color: this.dust ?? '#cfe4ff', s: .3, s1: 1.1, life: .5, a: .16 });
   }
+  // Fizzwick charges up with every boost, trick and hit, and now and then just for fun. The moment comes from the race clock, so every screen shows it together.
+  zap(k, boost, t, fx) { this.a.fizz.rest = 5.5; const beat = Math.floor((t + (k.slot ?? k.id ?? 0) * 3.7) / 11), go = (boost && !this.was) || (k.trick && !this.wasT) || (k.done && !this.wasD) || (this.beat !== undefined && beat !== this.beat); this.was = boost; this.wasT = !!k.trick; this.wasD = k.done; this.beat = beat; if (go && !k.st) this.charge(); const c = this.a.fizz.level; if (fx && c > .4 && Math.random() < c * .35) { const D = this.a.fizz.D, o = D[Math.random() < .5 ? 'antenna_L3' : 'antenna_R3'].getWorldPosition(new THREE.Vector3()); fx.add({ p: o.toArray(), v: [k.v[0] * .6 + (Math.random() - .5) * 5, k.v[1] * .6 + Math.random() * 3, k.v[2] * .6 + (Math.random() - .5) * 5], color: ['#c79bff', '#f0e4ff', '#7fd8ff'][Math.random() * 3 | 0], s: .26, life: .45, g: 5, shape: 'star', vr: 9, glow: 1, hot: 1.5 }); } }
+  charge() { const on = !!this.a.fizz?.charge(); if (on) this.onCharge?.(); return on; }
   land(imp) { this.sqv -= clamp(imp, 2, 14) * .45; }
   bounce(a) { this.sqv += a; }
-  dispose() { this.scene.remove(this.g, this.blob); }
+  dispose() { this.a.fizz?.dispose(); this.scene.remove(this.g, this.blob); }
 }

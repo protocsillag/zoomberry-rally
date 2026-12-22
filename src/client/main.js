@@ -1,6 +1,7 @@
 import '@fontsource/bagel-fat-one/latin-400.css'; import '@fontsource-variable/fredoka/wght.css'; import './style.css';
 import * as THREE from 'three'; import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import * as assets from './assets.js'; import { Garage } from './garage.js'; import { Race } from './game.js'; import { Hud } from './hud.js'; import { UI } from './ui.js'; import { SoloLink, WsLink, findHost } from './net.js'; import * as A from './audio.js'; import * as I from './input.js'; import { cleanProfile, DRIVERS } from './profile.js';
+import * as assets from './assets.js'; import { Garage } from './garage.js'; import { Race } from './game.js'; import { Hud } from './hud.js'; import { UI } from './ui.js'; import { SoloLink, WsLink, findHost, soloScores } from './net.js'; import * as A from './audio.js'; import * as I from './input.js'; import { cleanProfile, DRIVERS } from './profile.js'; import { addScores } from '../shared/teams.js';
+const joinScores = (a, b) => addScores(a, (Array.isArray(b) ? b : []).filter(e => !a.some(q => q.at === e.at)));
 const Q = new URLSearchParams(location.search), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('zb-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('zb-' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const opt = { music: .5, sfx: .8, assist: false, auto: false, quality: 'auto', ...store.get('opt', {}) }; const profile = { name: '', driver: 'fennel', kart: 'citrus', hat: 'none', ...store.get('profile', {}) };
 const showGas = () => document.documentElement.classList.toggle('autogas', !!opt.auto); showGas(); // the Gas button is hidden when gas is automatic
@@ -19,17 +20,19 @@ const app = {
   solo() { app.link?.close(); app.link = new SoloLink(onMsg); app.link.join(app.named()); ui.show('setup'); },
   async lan() { app.host ??= await findHost(); if (!app.host) return ui.show('nohost'); app.link?.close(); app.lobby = null; app.link = new WsLink(onMsg, (s) => { if (s === 'off') ui.note('Lost the laptop. Trying to reconnect…', 0); else ui.note(''); }); app.link.join(app.named()); ui.show('lobby'); },
   quit() { if (app.link?.solo) { app.link.send({ t: 'quit' }); return; } if (app.lobby?.host === app.link?.id) app.link.send({ t: 'quit' }); else app.home(); },
+  async openScores() { app.fresh ??= []; if (!app.link) { const h = await findHost(); if (h) app.host = h; app.scores = joinScores(soloScores(), app.host?.scores); } ui.show('scores'); },
   pause(on) { if (!race?.ready || ui.screen === 'results' || app.paused === on) return; app.paused = on; if (app.link.solo) { app.link.send({ t: 'pause', on }); A.suspend(on); } I.enable(!on); ui.show(on ? 'paused' : 'none'); if (!on) A.unlock(); }, fullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { }); },
 };
-const ui = new UI(document.getElementById('ui'), app); hud.onpause = () => app.pause(true); I.onKey('pause', () => race && app.pause(!app.paused));
+const ui = new UI(document.getElementById('ui'), app); hud.onpause = () => app.pause(true); I.onKey('pause', () => race && app.pause(!app.paused)); I.onKey('pick', (i) => { if (!hud.choose) return false; hud.choose(i); return true; });
 const ctx = { renderer, q: quality, size, opt, get paused() { return app.paused; }, autopilot: Q.has('auto'), noRender: Q.has('norender'), look: false };
 function leaveRace() { if (!race) return; race.dispose(); race = app.race = null; hud.hide(); I.enable(false); composer?.dispose(); composer = null; app.paused = false; A.suspend(false); }
 async function onMsg(m) {
   if (m.t === 'lobby') { const was = app.lobby?.phase; app.lobby = m; if (m.phase === 'lobby') { if (race || was && was !== 'lobby') { leaveRace(); A.music('menu'); ui.show(app.link.solo ? 'setup' : 'lobby'); } else if (['setup', 'lobby'].includes(ui.screen)) ui.show(ui.screen); } else if (ui.screen === 'results') ui.show('results'); }
   if (m.t === 'race') { if (race?.ready && race.mine && race.go === m.go && m.go < 1e8 && race.link === app.link) return; // a short drop-out: carry on driving
     leaveRace(); ui.show('loading', { track: m.track }); garage.busy = true; const r = race = app.race = new Race(ctx, m, app.link, hud); r.started = m.phase === 'race'; if (m.phase === 'race') r.go = m.go; A.music(null); try { await r.load((f) => race === r && ui.progress(f)); } catch (e) { console.error(e); ui.note('That track did not load. Check the connection and try again.'); return app.home(); } if (race !== r) return; makeComposer(r); resize(); ui.show('none'); A.music(r.T.def.theme); if (r.mine) A.engine(r.mine.kart); I.enable(true); try { wake = await navigator.wakeLock?.request('screen'); } catch { /* http page */ } }
-  if (m.t === 'full') { app.home(); ui.note('This race room already has six players.', 6000); }
-  if (m.t === 'results') { setTimeout(() => { if (race && app.lobby?.phase === 'results') { A.stopEngine(); I.enable(false); ui.table = false; ui.show('results', m); if (m.cup) setTimeout(() => { if (ui.screen === 'results' && ui.data === m) { ui.table = true; ui.show('results'); } }, 3500); } }, 600); }
+  if (m.t === 'scores') { app.scores = m.list; if (m.fresh) app.fresh = m.fresh; if (['scores', 'results'].includes(ui.screen)) ui.show(ui.screen); }
+  if (m.t === 'full') { app.home(); ui.note('This race room already has eight players.', 6000); }
+  if (m.t === 'results') { setTimeout(() => { if (race && app.lobby?.phase === 'results') { A.stopEngine(); I.enable(false); hud.offer(null); if (m.teams && race.team === m.teams[0].team) race.party = true; ui.table = false; ui.show('results', m); if (m.cup) setTimeout(() => { if (ui.screen === 'results' && ui.data === m) { ui.table = true; ui.show('results'); } }, 3500); } }, 600); }
   race?.msg(m);
 }
 function resize() { const { w, h } = size(); renderer.setSize(w, h, false); composer?.setPixelRatio(renderer.getPixelRatio()); composer?.setSize(w, h); race?.resize?.(); app.layout(); } addEventListener('resize', () => { resize(); setTimeout(resize, 300); });

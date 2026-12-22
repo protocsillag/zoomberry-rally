@@ -1,6 +1,7 @@
 // Two ways to reach a race host: inside this page (solo) or the laptop on the same wifi.
 import { Room } from '../shared/room.js';
-export class SoloLink { constructor(onmsg) { this.solo = true; this.room = new Room((id, m) => onmsg(m), { solo: true }); } join(profile) { const p = this.room.join(profile, null, { boss: true }); this.id = p.id; } send(m) { this.room.onMessage(this.id, m); } update(dt) { this.room.update(dt); } now() { return this.room.now + this.room.acc; } close() { this.closed = true; } }
+const KEEP = 'zb-scores'; export const soloScores = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? []; } catch { return []; } }; const saveSolo = (l) => { try { localStorage.setItem(KEEP, JSON.stringify(l)); } catch { /* private mode */ } };
+export class SoloLink { constructor(onmsg) { this.solo = true; this.room = new Room((id, m) => onmsg(m), { solo: true, scores: soloScores(), saveScores: saveSolo }); } join(profile) { const p = this.room.join(profile, null, { boss: true }); this.id = p.id; } send(m) { this.room.onMessage(this.id, m); } update(dt) { this.room.update(dt); } now() { return this.room.now + this.room.acc; } close() { this.closed = true; } }
 export class WsLink {
   constructor(onmsg, onstate) { this.onmsg = onmsg; this.onstate = onstate; this.off = null; this.best = 1e9; this.tries = 0; }
   join(profile, opt = {}) { this.profile = profile; this.opt = opt; this.open(); }

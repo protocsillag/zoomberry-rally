@@ -14,6 +14,7 @@ export const KARTS = {
 export const DRIVERS = {
   fennel: { name: 'Fennel', kind: 'Desert fox', color: '#f58a35' }, lotl: { name: 'Lotl', kind: 'Axolotl', color: '#ff7fa8' }, bolt: { name: 'Bolt', kind: 'Robot', color: '#2f6bff' }, zizi: { name: 'Zizi', kind: 'Alien', color: '#8d4df0' },
   nimbus: { name: 'Nimbus', kind: 'Yeti', color: '#9fc6ef' }, honk: { name: 'Honk', kind: 'Goose', color: '#f2efe4' }, tuk: { name: 'Tuk', kind: 'Golem', color: '#6fae3c' }, olive: { name: 'Olive', kind: 'Octopus', color: '#f2453d' },
+  fizzwick: { name: 'Fizzwick', kind: 'Storm cloud', color: '#2fb8a6' },
 };
 export const HATS = { none: 'No hat', party: 'Party hat', crown: 'Crown', wizard: 'Wizard hat', propeller: 'Propeller cap', top: 'Top hat', chef: 'Chef hat', viking: 'Horned helm', cowboy: 'Cowboy hat', pineapple: 'Pineapple', headphones: 'Headphones' };
 export const ST = { OK: 0, SPIN: 1, FREEZE: 2, WOBBLE: 3, DANCE: 4, RESCUE: 5 };
@@ -89,7 +90,7 @@ export function stepKart(k, inp, dt, T, now, go = true) {
   const ms = T.mainS(k.rib, k.s), de = wrap(ms - k.lastS, T.L); if (Math.abs(de) < 190) k.prog += de; k.lastS = k.ms = ms; if (!k.air) k.safeS = ms;
   k.wrong = (!k.air && dot(k.f, q.T) < -.35 && k.speed > 3) ? k.wrong + dt : 0;
   if (!k.air) for (const b of T.pads) if (b.rib === k.rib && Math.abs(wrap(k.s - b.s, T.ribbons[b.rib].L)) < (b.len ?? 5) / 2 + 1 && Math.abs(k.d - (b.d ?? 0)) < (b.w ?? 4) / 2 + .6 && k.boost < .55) giveBoost(k, b.time ?? 1, b.power ?? 1);
-  for (const h of T.hazards) { if (h.rib !== k.rib || Math.abs(wrap(k.s - h.s, T.ribbons[h.rib].L)) > 8 || k.safe > 0 || k.st || k.comet > 0) continue; const z = hazardAt(T, h, now); const e = h.len ? clamp(k.d - z.d, -h.len, h.len) : 0, hp = e ? add(z.p, z.R, e) : z.p; if (z.on && len(sub(hp, k.p)) < z.r + 1 && Math.abs(dot(sub(k.p, z.p), z.U)) < 2.6) k.ev.push(['hazard', h.type === 'vent' ? ST.WOBBLE : ST.SPIN]); }
+  for (const h of T.hazards) { if (T.calm(h) || h.rib !== k.rib || Math.abs(wrap(k.s - h.s, T.ribbons[h.rib].L)) > 8 || k.safe > 0 || k.st || k.comet > 0) continue; const z = hazardAt(T, h, now); const e = h.len ? clamp(k.d - z.d, -h.len, h.len) : 0, hp = e ? add(z.p, z.R, e) : z.p; if (z.on && len(sub(hp, k.p)) < z.r + 1 && Math.abs(dot(sub(k.p, z.p), z.U)) < 2.6) k.ev.push(['hazard', h.type === 'vent' ? ST.WOBBLE : ST.SPIN]); }
 }
 export const wrap = (d, L) => d - L * Math.round(d / L);
 function takeOff(k, q) { k.air = true; k.airT = 0; k.canTrick = true; k.trick = 0; if (k.drift) { k.drift = 0; k.charge = 0; k.tier = 0; } k.ev.push(['jump']); }

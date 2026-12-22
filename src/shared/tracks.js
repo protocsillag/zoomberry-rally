@@ -60,4 +60,20 @@ const tumble = {
   berries: [{ f: .10 }, { f: .245 }, { f: .44 }, { f: .625 }, { f: .77 }, { f: .905 }, { rib: 1, f: .42, d: [-2, 2] }, { rib: 2, f: .5, d: [-3, 0, 3] }],
   hazards: [{ type: 'cross', f: .043, amp: 62, period: 12, phase: 6, len: 7, r: 1.9 }, { type: 'roll', f: .675, amp: 5.6, speed: .8, r: 1.9 }, { type: 'roll', f: .845, amp: 5.6, speed: .9, phase: 1.5, r: 1.9 }],
 };
-export const TRACKS = { orrery, grumble, tumble };
+// Inner Ferencváros in Budapest, toy-sized: Kiskörút, the market hall, the Danube bank, Bakáts tér and Ráday utca. North is -z, the river lies to the west.
+const ferenc = {
+  id: 'ferenc', name: 'Ferencváros Loop', blurb: 'Market stalls, a glass whale and café streets in toy-town Budapest', laps: 3, theme: 'budapest', killY: -7,
+  ribbons: [{ closed: true, lift: true, w: 9, pts: [
+    { p: [60, 0, -206] }, { p: [10, 0, -206] }, { p: [-26, 0, -205], bank: -2 }, { p: [-50, 0, -198], bank: -4 }, { p: [-60, 0, -182], bank: -2 }, { p: [-60, 0, -160] }, { p: [-60, 0, -138], w: 8.6 }, { p: [-60, 0, -118], w: 7.6, tag: 'hall' }, { p: [-60, 0, -44], w: 7.6, tag: 'hall' }, { p: [-60, 0, -36], w: 8 },
+    { p: [-63, 0, -18], bank: 3 }, { p: [-78, 0, -4], bank: 3 }, { p: [-98, 0, 1] }, { p: [-118, 0, 7], bank: -3 }, { p: [-130, 0, 22], bank: -3 }, { p: [-133, 0, 42] }, { p: [-133, 0, 54], w: 8, tag: 'whale' }, { p: [-133, 0, 84], w: 8, tag: 'whale' }, { p: [-133, .12, 106], w: 8, tag: 'whale' }, { p: [-133, .7, 122], w: 8.3 }, { p: [-133, 2.1, 135], w: 8.6 },
+    { p: [-133, 4.4, 147], gap: true, tag: 'jump' }, { p: [-133, 0, 172], kink: true, w: 10.5 }, { p: [-132, 0, 190], bank: -2 }, { p: [-122, 0, 210], bank: -4 }, { p: [-100, 0, 219], bank: -2 }, { p: [-60, 0, 220] }, { p: [-22, 0, 220] },
+    { p: [8, 0, 214], bank: -4 }, { p: [27, 0, 196], bank: -5 }, { p: [31, 0, 172], bank: -4 }, { p: [31, 0, 152], bank: 2 }, { p: [42, 0, 134], bank: 4 }, { p: [64, 0, 126] }, { p: [90, 0, 122], bank: -3 }, { p: [112, 0, 108], bank: -4 }, { p: [120, 0, 84], w: 8 },
+    { p: [120, 0, 60], w: 7.6, tag: 'raday' }, { p: [117, 0, 12], w: 7.6, tag: 'raday' }, { p: [123, 0, -52], w: 7.6, tag: 'raday' }, { p: [120, 0, -110], w: 7.6, tag: 'raday' }, { p: [120, 0, -138], w: 8 }, { p: [120, 0, -168], bank: -2 }, { p: [112, 0, -192], bank: -4 }, { p: [90, 0, -205], bank: -2 },
+  ] },
+  { tag: 'gallery', w: 4.4, ai: .35, wall: true, pts: [{ p: [-61, 0, -158] }, { p: [-67, .5, -147] }, { p: [-80, 3.4, -134] }, { p: [-88.5, 6.8, -122] }, { p: [-90, 7.75, -112] }, { p: [-90, 7.75, -52] }, { p: [-90, 8.3, -40], gap: true }, { p: [-94, 0, -14], w: 6 }, { p: [-104, 0, 0], w: 6 }, { p: [-119, 0, 8], w: 6 }] }],
+  pads: [{ f: .035, d: 0 }, { f: .37, d: 0, w: 15, len: 6, power: 1.3, time: 1.4 }, { rib: 1, f: .42, d: 0, w: 6, time: 1.2 }, { f: .72, d: 3 }, { f: .86, d: -3 }],
+  berries: [{ f: .06 }, { f: .185, d: [-4.5, -1.5, 1.5, 4.5] }, { f: .315, d: [-4.5, -1.5, 1.5, 4.5] }, { f: .5 }, { f: .625 }, { f: .80, d: [-4.5, -1.5, 1.5, 4.5] }, { rib: 1, f: .5, d: [-2, 2] }],
+  hazards: [{ type: 'cross', f: .1147, amp: 64, period: 13, phase: 5, len: 12, r: 1.9 }, { type: 'roll', f: .21, amp: 4.4, speed: .8, r: 1.6 }, { type: 'roll', f: .76, amp: 4.4, speed: .8, r: 1.6 }, { type: 'roll', f: .84, amp: 4.4, speed: .9, phase: 1.6, r: 1.6 },
+    { type: 'vent', f: .4335, d: -4.6, r: 2.6, period: 9 }, { type: 'vent', f: .4400, d: 4.6, r: 2.6, period: 9, phase: 4.5 }], // the whale's fountain, left and right in turn
+};
+export const TRACKS = { orrery, grumble, tumble, ferenc };

@@ -1,5 +1,5 @@
 // Scenery, sky and light for each track.
-import * as THREE from 'three'; import { get, instanced } from './assets.js'; import { buildRoad, roadTime } from './road.js'; import { hazardAt } from '../shared/track.js'; import { add, rng, sub, len, lerp } from '../shared/vec.js'; import { lava, LAVA_MODELS } from './volcano.js'; import { city, CITY_MODELS } from './city.js';
+import * as THREE from 'three'; import { get, instanced } from './assets.js'; import { buildRoad, roadTime } from './road.js'; import { hazardAt } from '../shared/track.js'; import { add, rng, sub, len, lerp } from '../shared/vec.js'; import { lava, LAVA_MODELS } from './volcano.js'; import { city, CITY_MODELS } from './city.js'; import { budapest, BUDAPEST_MODELS } from './budapest.js';
 const M4 = THREE.Matrix4, V3 = THREE.Vector3; export const vc = (p = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .5, ...p });
 export const mtx = (p, yaw = 0, s = 1, tilt) => { const m = new M4().compose(new V3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt?.[0] ?? 0, yaw, tilt?.[1] ?? 0, 'YXZ')), Array.isArray(s) ? new V3(...s) : new V3(s, s, s)); return m; };
 export const NOISE = 'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);} float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}';
@@ -45,8 +45,8 @@ function space(w) {
   const lan = []; for (let s = 12; s < T.L - 10; s += 26) { const o = T.at(0, s); if (o.a.gap || o.a.tag === 'loop' || o.a.tag === 'jump') continue; for (const sd of [-1, 1]) { const p = add(add(o.p, o.R, sd * (o.hw + 1.2)), o.U, -.4); lan.push(new M4().makeBasis(new V3(...o.R).negate(), new V3(...o.U), new V3(...o.T)).setPosition(...p)); } } w.put('sp_lantern', lan, { shadow: false });
   w.gate('sp_arch', T.name, [0, 10.2, 1.34], '#17133f', '#ffdf8a'); w.hazModel = { roll: 'sp_asteroid_a' }; w.hazScale = 1.5; w.dust = '#bfe6ff'; w.sparkle = '#9fe8ff'; w.bloom = [.32, .45, .92]; w.exposure = 1.08;
 }
-const THEMES = { space, lava, city };
-export const THEME_MODELS = { lava: LAVA_MODELS, city: CITY_MODELS, space: ['sp_sun', 'sp_gear_big', 'sp_gear_small', 'sp_arm', 'sp_planet_a', 'sp_planet_b', 'sp_planet_c', 'sp_planet_d', 'sp_asteroid_a', 'sp_asteroid_b', 'sp_asteroid_c', 'sp_crystal_a', 'sp_crystal_b', 'sp_observatory', 'sp_telescope', 'sp_lantern', 'sp_arch'] };
+const THEMES = { space, lava, city, budapest };
+export const THEME_MODELS = { lava: LAVA_MODELS, city: CITY_MODELS, budapest: BUDAPEST_MODELS, space: ['sp_sun', 'sp_gear_big', 'sp_gear_small', 'sp_arm', 'sp_planet_a', 'sp_planet_b', 'sp_planet_c', 'sp_planet_d', 'sp_asteroid_a', 'sp_asteroid_b', 'sp_asteroid_c', 'sp_crystal_a', 'sp_crystal_b', 'sp_observatory', 'sp_telescope', 'sp_lantern', 'sp_arch'] };
 export function buildWorld(T, renderer, q) {
   const w = new World(T, q); T.open = true; THEMES[T.def.theme](w); T.open = false;
   const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); const sk = w.sky.clone(); es.add(sk); w.scene.environment = pm.fromScene(es, .02, 1, 2000).texture; pm.dispose();

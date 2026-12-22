@@ -7,7 +7,7 @@
     "build": "node tools/build.mjs",
     "start": "node tools/build.mjs && node server/server.mjs --open",
     "pack": "node tools/pack.mjs",
-    "test": "node tools/simtest.mjs orrery medium && node tools/simtest.mjs grumble medium && node tools/simtest.mjs tumble medium && node tools/roomtest.mjs"
+    "test": "node tools/simtest.mjs orrery medium && node tools/simtest.mjs grumble medium && node tools/simtest.mjs tumble medium && node tools/simtest.mjs ferenc medium && node tools/roomtest.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",

@@ -34,8 +34,10 @@ export function budapest(w) {
 
   // ---- the road
   const [h0, h1, r0, r1] = [sOf('hall'), sOf('hall', true) + 8, sOf('raday') - 6, sOf('raday', true) + 10].map(x => x.toFixed(1)); SURF.budapest = surface(h0, h1, r0, r1);
-  w.add(buildRoad(T, { kind: 'budapest', surf: { gallery: 'gallery' }, slab: { mat: vc({ roughness: .8 }), colors: ['#e6dcc8', '#cbbfa8', '#d98a5e', '#c06a45'], toGround: GROUND - .4, solid: (o) => o.p[1] < .7, profile: [[0, -.02, 0], [.02, .14, 0], [1.7, .14, 0], [1.75, -.42, 1], [1.4, -.6, 2], [1.2, -1.5, 2]] }, bridge: { tag: 'gallery', toGround: GROUND - .4, colors: ['#fff0d8', '#c8623f', '#dd8558'], profile: [[0, 0, 0], [.45, .08, 0], [.5, -.5, 0], [.2, -.55, 1], [.2, -1.5, 2]] },
+  w.add(buildRoad(T, { kind: 'budapest', surf: { gallery: 'gallery' }, slab: { mat: vc({ roughness: .8 }), colors: ['#e6dcc8', '#cbbfa8', '#d98a5e', '#c06a45'], toGround: GROUND - .4,  profile: [[0, -.02, 0], [.02, .14, 0], [1.7, .14, 0], [1.75, -.42, 1], [1.4, -.6, 2], [1.2, -1.5, 2]] }, bridge: { tag: 'gallery', toGround: GROUND - .4, colors: ['#fff0d8', '#c8623f', '#dd8558'], profile: [[0, 0, 0], [.45, .08, 0], [.5, -.5, 0], [.2, -.55, 1], [.2, -1.5, 2]] },
     rail: { stripe: 3, shadow: true, colors: [['#1f7a50', '#2f9a68'], ['#1b6b46', '#28875a']], mat: vc({ roughness: .4 }), profile: [[.12, .50, 0], [.13, .80, 1], [.32, .80, 1], [.33, .50, 0], [.12, .50, 0]], post: { every: 4, out: .22, geo: new THREE.LatheGeometry([[.12, -.1], [.12, .12], [.075, .2], [.075, .8], [.13, .86], [.12, 1.0], [0, 1.08]].map(p => new THREE.Vector2(...p)), 8), mat: std('#f2e3bd', { roughness: .5 }) } } }));
+
+  const capM = std('#c8623f'); for (const [x, y, z, wd] of [[-133, 4.05, 146.4, 18.4], [-90, 7.95, -40.7, 9.4]]) { box([wd, y, .3], capM, [x, y / 2 - .15, z]); box([wd + .5, .5, .7], std('#efe3cb'), [x, y - .35, z]); } // brick ends under the two jumps
 
   // ---- where things may stand
   const used = [], rect = (x, z, yaw, wd, dp, pad = 0) => ({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), w: wd / 2 + pad, d: dp / 2 + pad }), corners = (r) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [r.x + a * r.w * r.c + b * r.d * r.s, r.z - a * r.w * r.s + b * r.d * r.c]);

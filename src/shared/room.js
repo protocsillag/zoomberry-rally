@@ -1,8 +1,8 @@
 // The race host. The same class runs inside the page for single player and on the laptop for wifi games.
 // Each player's browser drives its own kart and reports it; the room drives rivals, power-ups, ranking and results.
 import { TRACKS } from './tracks.js'; import { buildTrack } from './track.js'; import { add, sub, len, dot, norm, flat, mul, clamp, rng, cross } from './vec.js';
-import { makeKart, placeKart, stepKart, giveBoost, hitKart, bumpKarts, wrap, KARTS, DRIVERS, HATS, ST } from './kart.js'; import { makeAI, drive, LEVELS } from './ai.js';
-export const MAX_PLAYERS = 6, FIELD = 8, POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+import { makeKart, placeKart, settleKart, stepKart, giveBoost, hitKart, bumpKarts, wrap, KARTS, DRIVERS, HATS, ST } from './kart.js'; import { makeAI, drive, LEVELS } from './ai.js';
+export const MAX_PLAYERS = 6, FIELDS = [4, 6, 8], POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 export const ITEMS = {
   fizz:   { name: 'Fizz Pop',      hint: 'A shaken-up speed boost' }, jelly: { name: 'Jelly Wobble', hint: 'Drops a jelly that bounces karts' }, bee: { name: 'Buzz Bee', hint: 'Chases the kart ahead' }, snow: { name: 'Snowball', hint: 'Rolls ahead and freezes' },
   bubble: { name: 'Bubble Shield', hint: 'Blocks one hit' }, frog: { name: 'Frog Hook', hint: 'Pulls you to the kart ahead' }, disco: { name: 'Disco Blast', hint: 'Makes nearby karts dance' }, comet: { name: 'Comet Ride', hint: 'Zoom ahead on autopilot' },
@@ -16,7 +16,7 @@ export function unpackKart(a, k = {}) { k.id = a[0]; k.p = [a[1], a[2], a[3]]; k
 export function cleanProfile(p = {}) { const pick = (o, v, d) => Object.hasOwn(o, v) ? v : d; return { name: String(p.name ?? '').replace(/[^\p{L}\p{N} _.'!-]/gu, '').trim().slice(0, 14) || 'Racer', driver: pick(DRIVERS, p.driver, 'fennel'), kart: pick(KARTS, p.kart, 'citrus'), hat: pick(HATS, p.hat, 'none') }; }
 
 export class Room {
-  constructor(send, { solo = false, seed = Date.now() } = {}) { this.sendTo = send; this.solo = solo; this.rand = rng(seed); this.players = new Map(); this.phase = 'lobby'; this.now = 0; this.next = 1; this.settings = { track: 'orrery', level: 'medium', laps: 3, bots: true, mode: 'race' }; this.karts = []; this.ents = []; this.acc = 0; this.snapT = 0; this.cup = null; }
+  constructor(send, { solo = false, seed = Date.now() } = {}) { this.sendTo = send; this.solo = solo; this.rand = rng(seed); this.players = new Map(); this.phase = 'lobby'; this.now = 0; this.next = 1; this.settings = { track: 'orrery', level: 'medium', laps: 3, field: 8, bots: true, mode: 'race' }; this.karts = []; this.ents = []; this.acc = 0; this.snapT = 0; this.cup = null; }
   cast(m, except) { for (const p of this.players.values()) if (p.on && p.id !== except) this.sendTo(p.id, m); }
   host() { return [...this.players.values()].find(p => p.on && p.boss) ?? [...this.players.values()].find(p => p.on); }
   join(profile, token, { boss = false, watch = false } = {}) {
@@ -26,7 +26,7 @@ export class Room {
     this.sendTo(p.id, { t: 'hi', id: p.id, token: p.token, now: this.now }); this.lobby(); if (this.phase !== 'lobby') this.sendTo(p.id, this.raceInfo()); return p;
   }
   leave(id, gone = false) { const p = this.players.get(id); if (!p) return; p.on = false; p.lost = this.now; p.ready = false; const k = this.karts.find(k => k.owner === id); if (k) this.takeOver(k); if (gone || this.phase === 'lobby') this.players.delete(id); this.lobby(); }
-  takeOver(k) { k.owner = 0; k.ai ??= makeAI(this.rand, this.settings.level); }
+  takeOver(k) { k.owner = 0; settleKart(k, this.T); k.ai ??= makeAI(this.rand, this.settings.level); }
   lobby() { const h = this.host(); this.cast({ t: 'lobby', phase: this.phase, host: h?.id, settings: this.settings, cup: this.cup && { i: this.cup.i, n: this.cup.list.length }, players: [...this.players.values()].filter(p => p.on).map(({ id, name, driver, kart, hat, ready, watch }) => ({ id, name, driver, kart, hat, ready, watch })) }); }
   onMessage(id, m) {
     const p = this.players.get(id); if (!p || !m) return; const boss = this.host()?.id === id;
@@ -38,7 +38,7 @@ export class Room {
     if (m.t === 'profile' && this.phase === 'lobby') { Object.assign(p, cleanProfile(m.profile)); return this.lobby(); }
     if (m.t === 'ready' && this.phase === 'lobby') { p.ready = !!m.on; return this.lobby(); }
     if (m.t === 'watch' && this.phase === 'lobby') { if (!m.on && [...this.players.values()].filter(q => !q.watch).length >= MAX_PLAYERS) return; p.watch = !!m.on; return this.lobby(); }
-    if (m.t === 'settings' && boss && this.phase === 'lobby') { const s = m.settings ?? {}; if (Object.hasOwn(TRACKS, s.track)) this.settings.track = s.track; if (Object.hasOwn(LEVELS, s.level)) this.settings.level = s.level; if ([1, 2, 3, 5].includes(s.laps)) this.settings.laps = s.laps; if (typeof s.bots === 'boolean') this.settings.bots = s.bots; if (['race', 'cup'].includes(s.mode)) this.settings.mode = s.mode; return this.lobby(); }
+    if (m.t === 'settings' && boss && this.phase === 'lobby') { const s = m.settings ?? {}; if (Object.hasOwn(TRACKS, s.track)) this.settings.track = s.track; if (Object.hasOwn(LEVELS, s.level)) this.settings.level = s.level; if ([1, 2, 3, 5].includes(s.laps)) this.settings.laps = s.laps; if (FIELDS.includes(s.field)) this.settings.field = s.field; if (typeof s.bots === 'boolean') this.settings.bots = s.bots; if (['race', 'cup'].includes(s.mode)) this.settings.mode = s.mode; return this.lobby(); }
     if (m.t === 'start' && boss && this.phase === 'lobby') return this.start();
     if (m.t === 'next' && boss && this.phase === 'results') return this.cup && this.cup.i < this.cup.list.length - 1 ? (this.cup.i++, this.begin(this.cup.list[this.cup.i])) : this.toLobby();
     if (m.t === 'again' && boss && this.phase === 'results' && !this.cup) return this.begin(this.settings.track);
@@ -51,7 +51,7 @@ export class Room {
     this.T = this.cacheT?.id === track ? this.cacheT : (this.cacheT = buildTrack(TRACKS[track])); this.ents = []; this.eid = 1; this.berries = new Array(this.T.berries.length).fill(0); this.finished = 0; this.firstDone = 0; this.laps = this.settings.laps; this.karts = [];
     const humans = [...this.players.values()].filter(p => p.on && !p.watch); let roster = this.cup?.roster;
     if (!roster) { const used = new Set(humans.map(p => p.driver)), usedK = new Set(humans.map(p => p.kart)); const mixd = (o) => Object.keys(o).map(k => [this.rand(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); const free = mixd(DRIVERS).filter(d => !used.has(d)), fk = mixd(KARTS).filter(d => !usedK.has(d)), hats = mixd(HATS); roster = [];
-      if (this.settings.bots || humans.length < 2) for (let i = 0; humans.length + roster.length < FIELD; i++) { const d = free[i] ?? mixd(DRIVERS)[0]; roster.push({ name: DRIVERS[d].name, driver: d, kart: fk[i] ?? mixd(KARTS)[0], hat: this.rand() < .45 ? hats[i % hats.length] : 'none', bot: true }); } if (this.cup) this.cup.roster = roster; }
+      if (this.settings.bots || humans.length < 2) for (let i = 0; humans.length + roster.length < this.settings.field; i++) { const d = free[i] ?? mixd(DRIVERS)[0]; roster.push({ name: DRIVERS[d].name, driver: d, kart: fk[i] ?? mixd(KARTS)[0], hat: this.rand() < .45 ? hats[i % hats.length] : 'none', bot: true }); } if (this.cup) this.cup.roster = roster; }
     const all = [...roster.map((b, i) => ({ ...b, key: 'b' + i })), ...humans.map(p => ({ name: p.name, driver: p.driver, kart: p.kart, hat: p.hat, owner: p.id, key: 'p' + p.id }))];
     if (this.cup && this.cup.i) all.sort((a, b) => (this.cup.pts[b.key] ?? 0) - (this.cup.pts[a.key] ?? 0)); // cup leaders start in front, others race order below
     all.forEach((e, slot) => { const k = makeKart(slot, e.kart); Object.assign(k, { slot, owner: e.owner ?? 0, key: e.key, who: e, item: null, count: 0, roll: 0, shield: 0, rank: slot + 1, lap: 0, done: false, time: 0, useAt: 0, ray: this.rand() }); placeKart(k, this.T, this.T.grid(slot)); if (!k.owner) { k.ai = makeAI(this.rand, this.settings.level); } this.karts.push(k); });

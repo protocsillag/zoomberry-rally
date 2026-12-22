@@ -27,6 +27,8 @@ export function makeKart(id, kart = 'citrus') {
     p: [0, 0, 0], v: [0, 0, 0], f: [0, 0, 1], u: [0, 1, 0], rib: 0, i: 0, s: 0, d: 0, prog: 0, air: false, airT: 0, speed: 0, steer: 0,
     drift: 0, charge: 0, tier: 0, boost: 0, boostK: 0, st: 0, stT: 0, safe: 0, comet: 0, pull: 0, pullTo: null, slow: 0, trick: 0, trickT: 0, draft: 0, held: false, ev: [], lastS: 0, offT: 0, mul: 1, hop: 0, wrong: 0 };
 }
+// after taking over a kart from another driver: find it on the road again, so its distance carries on from here
+export function settleKart(k, T) { const r = T.ribbons[k.rib]; k.i = Math.min(r.M - 1, Math.max(0, Math.floor(k.s / r.ds))); k.lastS = k.ms = k.safeS = T.mainS(k.rib, k.s); }
 export function placeKart(k, T, g) { k.p = [...g.p]; k.f = [...g.T]; k.u = [...g.U]; k.v = [0, 0, 0]; k.rib = 0; const q = T.project(0, Math.floor(g.s / T.main.ds) % T.main.M, k.p); k.i = q.i; k.s = q.s; k.d = q.d; k.ms = k.lastS = q.s; k.prog = q.s - T.L; k.air = false; k.speed = 0; }
 export function giveBoost(k, t, power = 1) { k.boost = Math.max(k.boost, t); k.boostK = Math.max(k.boost > 0 ? k.boostK : 0, power); const v = dot(k.v, k.f), want = k.top * (1 + .28 * power); if (v < want) k.v = add(k.v, k.f, Math.min(want - v, 9 * power)); k.ev.push(['boost', power]); }
 export function hitKart(k, st) { if (k.safe > 0 || k.comet > 0 || k.st === ST.RESCUE) return false; k.st = st; k.stT = DUR[st]; k.drift = 0; k.charge = 0; k.tier = 0; k.boost = 0; k.pull = 0; k.trick = 0; if (st === ST.WOBBLE && !k.air) { k.v = add(mul(k.v, .5), k.u, 8); k.air = true; k.airT = 0; } k.ev.push(['hit', st]); return true; }

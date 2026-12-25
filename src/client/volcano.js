@@ -11,7 +11,7 @@ export function lava(w) {
     void main(){vec2 p=vW.xz*.055;vec2 f=vec2(fbm(p+uT*.018),fbm(p+9.-uT*.015));float n=fbm(p*1.3+f*2.2+uT*.02);float m=fbm(p*4.+f*3.);float crust=smoothstep(.44,.60,n+.22*(m-.5));float vein=1.-smoothstep(.0,.07,abs(n-.47+.10*(m-.5)));vec3 hot=mix(vec3(1.,.20,.02),vec3(1.,.62,.10),smoothstep(.42,.22,n));vec3 c=mix(hot*1.25,vec3(.16,.035,.035)*(0.5+m),crust);c+=vec3(1.,.55,.12)*vein*.9;c*=.92+.08*sin(uT*1.5+n*20.);float d=length(vW-cameraPosition);c=mix(c,fogC,1.-exp(-d*d*.0000055));gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    }` }); const lake = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2), lm); lake.position.y = LAVA; w.add(lake);
+    }` }); const lake = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2), lm); lake.position.y = LAVA; lake.renderOrder = 7; w.add(lake);
   // crater walls and the grumbling cone
   const cone = [18, -215], cr = (x, z) => Math.hypot(x - cone[0], z - cone[1]);
   const base = (x, z) => { const r = Math.hypot((x + 8) / 222, (z - 34) / 196), n = fbm(x * .02 + 5, z * .02), m = fbm(x * .07, z * .07 + 8); let h = -14 + sm(.93, 1.5, r + n * .16 - .08) * (52 + 44 * n) + m * 9; const c = cr(x, z) + (m - .5) * 16; h = Math.max(h, 128 - c * .98 + (n - .5) * 24); if (c < 24) h = Math.min(h, 84 + c * .5); return h; };

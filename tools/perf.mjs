@@ -1,0 +1,12 @@
+// Compares the cost of the tracks (drawn in software here, so only the ratios mean something) and checks that no
+// shader is built while driving.  [HOST=other/server.mjs] node tools/perf.mjs [low] track track …
+import { start } from './drive.mjs'; const low = process.argv[2] === 'low', list = process.argv.slice(low ? 3 : 2); const g = await start({ port: 8172, w: low ? 844 : 1440, h: low ? 390 : 820, dpr: low ? 3 : 2, query: '&auto' }); let bad = 0;
+for (const tr of list.length ? list : ['orrery', 'grumble', 'tumble', 'ferenc']) {
+  const p = await g.page(); await p.evaluate((q) => localStorage.setItem('zb-opt', `{"quality":"${q}"}`), low ? 'low' : 'high'); await p.reload(); await p.waitForFunction('window.zb'); await p.evaluate((tr) => { zb.app.hold = true; zb.app.solo(); zb.app.send({ t: 'settings', settings: { track: tr, laps: 3 } }); zb.app.send({ t: 'start' }); }, tr); await p.waitForFunction('zb.race?.ready', null, { timeout: 200000 });
+  const r = await p.evaluate(async () => {
+    const R = zb.renderer, gl = R.getContext(), px = new Uint8Array(4), shot = () => { const t = performance.now(); zb.draw(); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Math.round(performance.now() - t); }, med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]; R.info.autoReset = false; const s0 = R.info.programs.length, first = shot(), ms = [], js = [], calls = [], tris = [];
+    for (let i = 0; i < 60 * 7; i++) zb.step(1 / 60); shot(); const s1 = R.info.programs.length; let late = 0, was = s1;
+    for (let n = 0; n < 10; n++) { const t = performance.now(); for (let i = 0; i < 300; i++) zb.step(1 / 60); js.push((performance.now() - t) / 300); R.info.reset(); ms.push(shot()); calls.push(R.info.render.calls); tris.push(R.info.render.triangles / 1e3 | 0); if (R.info.programs.length > was) { late += R.info.programs.length - was; was = R.info.programs.length; } }
+    return { size: R.domElement.width + 'x' + R.domElement.height, firstPicture: first, picture: med(ms), worst: Math.max(...ms), step: +med(js).toFixed(2), calls: med(calls), ktris: med(tris), builtAtLoad: s0, builtAtStart: s1 - s0, builtWhileDriving: late };
+  }); if (r.builtAtStart + r.builtWhileDriving) bad++; console.log(tr.padEnd(8), JSON.stringify(r)); await p.context().close();
+} await g.close(); console.log(bad ? `${bad} tracks still build shaders after the loading screen` : 'nothing is built after the loading screen'); process.exit(bad ? 1 : 0);

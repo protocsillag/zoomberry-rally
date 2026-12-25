@@ -54,9 +54,9 @@ export class Room {
     if (m.t === 'quit' && boss && this.phase !== 'lobby') return this.toLobby();
     if (m.t === 'pause' && this.solo) { this.paused = !!m.on; }
   }
-  toLobby() { this.phase = 'lobby'; this.cup = null; this.lineup = null; this.karts = []; this.ents = []; for (const p of [...this.players.values()]) { p.ready = false; if (!p.on) this.players.delete(p.id); } this.lobby(); }
+  toLobby() { this.phase = 'lobby'; this.paused = false; this.cup = null; this.lineup = null; this.karts = []; this.ents = []; for (const p of [...this.players.values()]) { p.ready = false; if (!p.on) this.players.delete(p.id); } this.lobby(); }
   start() { this.lineup = this.settings.game === 'team' ? this.plan() : null; if (this.settings.mode === 'cup') { const ids = Object.keys(TRACKS), i = ids.indexOf(this.settings.track); this.cup = { i: 0, list: ids.map((_, k) => ids[(i + k) % ids.length]), pts: {}, teams: [] }; this.begin(this.cup.list[0]); } else { this.cup = null; this.begin(this.settings.track); } }
-  begin(track) {
+  begin(track) { this.paused = false; // leaving from the pause menu must not hold up the next race
     const team = !!this.lineup; this.T = this.cacheT?.id === track && this.cacheT.changing === team ? this.cacheT : (this.cacheT = buildTrack(TRACKS[track], { changing: team })); this.T.changes = this.changes = {}; this.gifts = []; this.offers = []; this.meter = team ? Array(LINEUPS[this.lineup][1]).fill(0) : null; this.ents = []; this.eid = 1; this.berries = new Array(this.T.berries.length).fill(0); this.finished = 0; this.firstDone = 0; this.laps = this.settings.laps; this.karts = [];
     if (team) this.seatTeams(); const humans = this.racers().filter(p => !team || p.team >= 0); let roster = team ? this.teamRoster(humans) : this.cup?.roster;
     if (!roster) { const used = new Set(humans.map(p => p.driver)), usedK = new Set(humans.map(p => p.kart)); const mixd = (o) => Object.keys(o).map(k => [this.rand(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); const free = mixd(DRIVERS).filter(d => !used.has(d)), fk = mixd(KARTS).filter(d => !usedK.has(d)), hats = mixd(HATS); roster = [];
@@ -65,7 +65,7 @@ export class Room {
     if (team) { const by = this.meter.map((_, t) => all.filter(e => e.team === t).sort((a, b) => (a.owner ? 1 : 0) - (b.owner ? 1 : 0))); by.forEach((l, t) => l.t = t); by.sort((a, b) => (this.cup?.teams[a.t] ?? 0) - (this.cup?.teams[b.t] ?? 0)); all = mixTeams(by); } // the trailing team gets the front spot
     else if (this.cup && this.cup.i) all.sort((a, b) => (this.cup.pts[b.key] ?? 0) - (this.cup.pts[a.key] ?? 0)); // cup leaders start in front, others race order below
     all.forEach((e, slot) => { const k = makeKart(slot, e.kart); Object.assign(k, { slot, owner: e.owner ?? 0, key: e.key, who: e, team: e.team ?? -1, item: null, count: 0, mega: false, next: null, roll: 0, shield: 0, rank: slot + 1, lap: 0, done: false, time: 0, useAt: 0, ray: this.rand() }); placeKart(k, this.T, this.T.grid(slot)); if (!k.owner) { k.ai = makeAI(this.rand, this.settings.level); } this.karts.push(k); });
-    for (const p of this.players.values()) p.loaded = false; this.phase = 'load'; this.loadAt = this.now; this.go = 1e9; this.lobby(); this.cast(this.raceInfo());
+    for (const p of this.players.values()) p.loaded = false; this.phase = 'load'; this.loadAt = this.now; this.firstIn = 0; this.told = ''; this.go = 1e9; this.lobby(); this.cast(this.raceInfo());
   }
   // computer drivers for every empty seat; in a campaign the same ones stay on
   teamRoster(humans) { const [size, n] = LINEUPS[this.lineup], old = this.cup?.roster ?? [], mix = (o) => Object.keys(o).map(k => [this.rand(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]), out = [], D = mix(DRIVERS), K = mix(KARTS), H = mix(HATS), used = new Set([...humans, ...old].map(p => p.driver)), usedK = new Set([...humans, ...old].map(p => p.kart));
@@ -76,7 +76,10 @@ export class Room {
   update(real) { if (this.paused) return; this.acc = Math.min(this.acc + real, .25); while (this.acc >= 1 / 60) { this.acc -= 1 / 60; this.tick(1 / 60); } }
   tick(dt) {
     this.now += dt; for (const p of [...this.players.values()]) if (!p.on && this.now - p.lost > 90) this.players.delete(p.id);
-    if (this.phase === 'load') { const wait = [...this.players.values()].filter(p => p.on && !p.loaded); if (!wait.length || this.now - this.loadAt > 45) { this.phase = 'race'; this.go = this.now + (this.fast ? 1 : 6.2); this.cast({ t: 'go', at: this.go, now: this.now }); } return; }
+    if (this.phase === 'load') { const wait = [...this.players.values()].filter(p => p.on && !p.loaded); if (!this.firstIn && [...this.players.values()].some(p => p.on && p.loaded)) this.firstIn = this.now;
+      const late = this.firstIn ? this.now - this.firstIn : 0; if (wait.length && late > 3) { const names = wait.map(p => p.name), s = names.join(); if (s !== this.told) { this.told = s; this.cast({ t: 'wait', names }); } }
+      if (!wait.length || late > 25 || this.now - this.loadAt > 45) { // a sleeping phone can't hold everyone up; it joins when it wakes
+         this.phase = 'race'; this.go = this.now + (this.fast ? 1 : 6.2); this.cast({ t: 'go', at: this.go, now: this.now }); } return; }
     if (this.phase !== 'race') return; const T = this.T, t = this.now - this.go, go = t >= 0;
     if (this.meter) this.teamTick(dt, t);
     const lead = Math.max(...this.karts.filter(k => k.owner).map(k => k.prog), -1e9), world = { berries: this.berries.map(b => b - this.go), traps: this.ents.filter(e => e.type === 'jelly') };

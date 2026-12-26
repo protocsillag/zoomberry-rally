@@ -1,5 +1,5 @@
 // Scenery, sky and light for each track.
-import * as THREE from 'three'; import { get, instanced } from './assets.js'; import { buildRoad, roadTime } from './road.js'; import { hazardAt } from '../shared/track.js'; import { add, rng, sub, len, lerp } from '../shared/vec.js'; import { lava, LAVA_MODELS } from './volcano.js'; import { city, CITY_MODELS } from './city.js'; import { budapest, BUDAPEST_MODELS } from './budapest.js';
+import * as THREE from 'three'; import { get, instanced } from './assets.js'; import { buildRoad, roadTime } from './road.js'; import { hazardAt } from '../shared/track.js'; import { add, rng, sub, len, lerp, clamp } from '../shared/vec.js'; import { lava, LAVA_MODELS } from './volcano.js'; import { city, CITY_MODELS } from './city.js'; import { budapest, BUDAPEST_MODELS } from './budapest.js';
 const M4 = THREE.Matrix4, V3 = THREE.Vector3; export const vc = (p = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .5, ...p });
 export const mtx = (p, yaw = 0, s = 1, tilt) => { const m = new M4().compose(new V3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt?.[0] ?? 0, yaw, tilt?.[1] ?? 0, 'YXZ')), Array.isArray(s) ? new V3(...s) : new V3(s, s, s)); return m; };
 export const NOISE = 'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);} float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}';
@@ -14,6 +14,13 @@ class World {
   at(s, d = 0, h = 0, rib = 0) { const q = this.T.at(rib, s); return { ...q, p: add(add(q.p, q.R, d), q.U, h), yaw: Math.atan2(q.T[0], q.T[2]) }; }
   gate(name, text, panel, bg, fg) { const q = this.at(1.5), g = get(name); g.position.set(...q.p); g.rotation.y = q.yaw + Math.PI; this.add(g); const t = textPanel(text, 8.6, 1.5, bg, fg); t.position.set(...panel); g.add(t); this.gateObj = g; return g; }
   clear(p, r, up = 60) { for (const rb of this.T.ribbons) for (let i = 0; i < rb.M; i += 3) { const o = rb.S[i]; const dx = o.p[0] - p[0], dz = o.p[2] - p[2]; if (dx * dx + dz * dz < (r + o.hw + 1.5) ** 2 && Math.abs(o.p[1] - p[1]) < up) return false; } return true; }
+  // Keeps the camera out of the walls in covered places (this.inside: road tag -> [gap to the side, ceiling]). It asks only about the road the kart is on:
+  // where two roads lie on top of each other, "the nearest road" flips between them and throws the camera about.
+  keepIn(c, k) {
+    if (!this.inside) return; const { T } = this, r = T.ribbons[k.rib], i = clamp(Math.floor(k.s / r.ds), 0, r.M - 1), own = r.S[i], p = [c.x, c.y, c.z]; if (own.gap) return;
+    const g = T.project(k.rib, i, p), lim = this.inside[g.tag]; if (!lim || g.over || g.gap || g.drop) return;
+    const e = k.rib ? clamp((Math.min(own.p[1], g.c[1]) - Math.min(T.main.S[0].p[1], r.S[0].p[1]) - 1) / 3, 0, 1) : 1, d = clamp(g.d, lim[0] - g.hw, g.hw - lim[0]), h = clamp(g.h, .8, lim[1]); if (e && (d !== g.d || h !== g.h)) c.lerp(new V3(...add(add(g.c, g.R, d), g.U, h)), e);
+  }
   put(name, list, o) { if (list.length) return this.add(instanced(name, list, this.q.low ? { ...o, shadow: false } : o)); }
   update(t, dt) { roadTime.value = t; for (const f of this.tick) f(t, dt); }
 }

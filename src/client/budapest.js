@@ -117,7 +117,7 @@ export function budapest(w) {
   w.tick.push((t) => { let puff = 0, jet = 0; for (const h of vents) { const k = kOf(h, t); puff = Math.max(puff, ease(.36, .54, k) * (1 - ease(.58, STOP, k))); jet = Math.max(jet, ease(START - .015, START + .02, k) * (1 - ease(STOP - .04, STOP + .02, k))); } const b = 1 + .015 * Math.sin(t * 1.3) + puff * (.085 + .008 * Math.sin(t * 34)); whale.scale.set(G * b, G * (1 + (b - 1) * 1.15), G); if (spout) { const c = (.34 + .05 * Math.sin(t * 5)) * (1 - puff) + jet * .85; spout.scale.set(c, c * (1 + jet * .5), c); } });
   w.ventSound = 'splash'; w.ventWarn = 'gurgle';
 
-  w.keepIn = (c) => { const g = T.find([c.x, c.y, c.z], { up: 4, down: 14, margin: 5 }); if (!g || !['hall', 'whale', 'gallery'].includes(g.tag)) return; const d = clamp(g.d, .3 - g.hw, g.hw - .3), h = clamp(g.h, .8, g.tag === 'gallery' ? 6 : 8.2); if (d !== g.d || h !== g.h) c.set(...add(add(g.c, g.R, d), g.U, h)); };
+  w.inside = { hall: [.3, 8.2], whale: [.3, 8.2], gallery: [.3, 6] };
   specks(w, { n: q.low ? 40 : 90, color: '#fff2c8', size: .1, rise: -.3, sway: 1.8, add: false, hot: 1.05 });
   w.gate('bp_arch', T.name, [0, 10.95, .97], '#157049', '#ffe9b0'); w.dust = '#e6dccb'; w.sparkle = '#ffe28a'; w.bloom = [.13, .4, 1.0]; w.exposure = 1.0;
 }
